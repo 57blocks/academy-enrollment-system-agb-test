@@ -1,0 +1,459 @@
+{
+  "endpoints": [
+    {
+      "method": "GET",
+      "endpoint": "/health",
+      "domain": "platform",
+      "auth": "public",
+      "audience": "user",
+      "prdJustification": "Liveness/readiness probe for the API process (DEC-016); 200 when DB reachable, 503 otherwise",
+      "requestSchema": "none",
+      "responseSchema": "{ status: \"ok\" | \"degraded\" }",
+      "rateLimit": "none"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/auth/login",
+      "domain": "auth",
+      "auth": "public",
+      "audience": "user",
+      "prdJustification": "Q-002: seeded accounts sign in with email + password (PAGE-001 Sign In)",
+      "requestSchema": "{ email: string; password: string }",
+      "responseSchema": "{ user: { id: string; name: string; email: string; role: \"student\" | \"secretary\" } }",
+      "covers": [
+        "AC-036",
+        "AC-037"
+      ],
+      "rateLimit": "required"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/auth/logout",
+      "domain": "auth",
+      "auth": "required",
+      "audience": "user",
+      "prdJustification": "Q-028: header Sign out ends the session",
+      "requestSchema": "none",
+      "responseSchema": "{ ok: boolean }",
+      "covers": [
+        "AC-080"
+      ]
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/auth/me",
+      "domain": "auth",
+      "auth": "required",
+      "audience": "user",
+      "prdJustification": "F001 role-based access: current user and role drive navigation and redirects",
+      "requestSchema": "none",
+      "responseSchema": "{ user: { id: string; name: string; email: string; role: \"student\" | \"secretary\" } }",
+      "covers": [
+        "AC-038",
+        "AC-079"
+      ]
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/disciplines",
+      "domain": "catalog",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "PAGE-009 Disciplines: code, name, credit value, prerequisite count",
+      "requestSchema": "{ page?: number; pageSize?: number }",
+      "responseSchema": "{ items: { id: string; code: string; name: string; creditValue: number; prerequisiteCount: number }[]; page: number; pageSize: number; total: number }",
+      "covers": [
+        "AC-004",
+        "AC-074"
+      ]
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/disciplines",
+      "domain": "catalog",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "F002: Secretary registers disciplines with code, name, credit value, prerequisite list",
+      "requestSchema": "{ code: string; name: string; creditValue: number; prerequisiteIds: string[] }",
+      "responseSchema": "{ id: string; code: string; name: string; creditValue: number; prerequisites: { id: string; code: string; name: string }[] }",
+      "covers": [
+        "AC-001",
+        "AC-002",
+        "AC-003",
+        "AC-043",
+        "AC-044"
+      ]
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/disciplines/:disciplineId",
+      "domain": "catalog",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "PAGE-010 Discipline Detail/Edit",
+      "requestSchema": "none",
+      "responseSchema": "{ id: string; code: string; name: string; creditValue: number; prerequisites: { id: string; code: string; name: string }[] }"
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/disciplines/:disciplineId",
+      "domain": "catalog",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "F002 edit discipline; prerequisites changes are audited (F010)",
+      "requestSchema": "{ code?: string; name?: string; creditValue?: number; prerequisiteIds?: string[] }",
+      "responseSchema": "{ id: string; code: string; name: string; creditValue: number; prerequisites: { id: string; code: string; name: string }[] }",
+      "covers": [
+        "AC-045",
+        "AC-059"
+      ]
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/offerings",
+      "domain": "catalog",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "PAGE-011 Offerings: discipline, period, section, seat capacity",
+      "requestSchema": "{ page?: number; pageSize?: number; academicPeriod?: string }",
+      "responseSchema": "{ items: { id: string; disciplineId: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; seatCapacity: number }[]; page: number; pageSize: number; total: number }"
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/offerings",
+      "domain": "catalog",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "F003: Secretary creates specific offerings with academic period, section code, seat capacity",
+      "requestSchema": "{ disciplineId: string; academicPeriod: string; sectionCode: string; seatCapacity: number }",
+      "responseSchema": "{ id: string; disciplineId: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; seatCapacity: number }",
+      "covers": [
+        "AC-005",
+        "AC-040",
+        "AC-046"
+      ]
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/offerings/:offeringId",
+      "domain": "catalog",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "PAGE-012 Offering Detail/Edit",
+      "requestSchema": "none",
+      "responseSchema": "{ id: string; disciplineId: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; seatCapacity: number }"
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/offerings/:offeringId",
+      "domain": "catalog",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "F003 edit offering; seat capacity changes are audited (F010)",
+      "requestSchema": "{ disciplineId?: string; academicPeriod?: string; sectionCode?: string; seatCapacity?: number }",
+      "responseSchema": "{ id: string; disciplineId: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; seatCapacity: number }",
+      "covers": [
+        "AC-063",
+        "AC-073"
+      ]
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/students",
+      "domain": "academic",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "PAGE-013 Student Academic Data: student ID, name, credits, grade average, review status",
+      "requestSchema": "{ page?: number; pageSize?: number }",
+      "responseSchema": "{ items: { studentId: string; name: string; completedCredits: number | null; gradeAverage: number | null; reviewStatus: \"complete\" | \"needs_secretary_review\" }[]; page: number; pageSize: number; total: number }"
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/students/:studentId",
+      "domain": "academic",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "PAGE-014 Student Academic Detail/Edit",
+      "requestSchema": "none",
+      "responseSchema": "{ studentId: string; name: string; completedCredits: number | null; gradeAverage: number | null; completedDisciplines: { id: string; code: string; name: string }[]; reviewStatus: \"complete\" | \"needs_secretary_review\"; updatedAt: string | null }"
+    },
+    {
+      "method": "PUT",
+      "endpoint": "/api/students/:studentId/academic-profile",
+      "domain": "academic",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "F004: Secretary manually preloads completed credits, completed prerequisites and grade average; missing data → needs Secretary review",
+      "requestSchema": "{ completedCredits: number | null; gradeAverage: number | null; completedDisciplineIds: string[] }",
+      "responseSchema": "{ studentId: string; name: string; completedCredits: number | null; gradeAverage: number | null; completedDisciplines: { id: string; code: string; name: string }[]; reviewStatus: \"complete\" | \"needs_secretary_review\"; updatedAt: string | null }",
+      "covers": [
+        "AC-008",
+        "AC-009",
+        "AC-011",
+        "AC-041",
+        "AC-042",
+        "AC-078"
+      ]
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/me/academic-profile",
+      "domain": "academic",
+      "auth": "required",
+      "audience": "user",
+      "prdJustification": "PAGE-006 My Academic Data: student sees only own data, read-only",
+      "requestSchema": "none",
+      "responseSchema": "{ studentId: string; name: string; completedCredits: number | null; gradeAverage: number | null; completedDisciplines: { id: string; code: string; name: string }[]; reviewStatus: \"complete\" | \"needs_secretary_review\"; updatedAt: string | null }",
+      "covers": [
+        "AC-010",
+        "AC-066"
+      ]
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/cycles",
+      "domain": "cycles",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "PAGE-007 Cycle Management Dashboard: cycles and statuses",
+      "requestSchema": "{ page?: number; pageSize?: number }",
+      "responseSchema": "{ items: { id: string; cycleNumber: number; academicPeriod: string; applicationStartAt: string; applicationEndAt: string; decisionActionDate: string | null; status: \"draft_setup\" | \"open_for_applications\" | \"closed\" | \"decision_processing\" | \"results_published\" }[]; page: number; pageSize: number; total: number }",
+      "covers": [
+        "AC-076"
+      ]
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/cycles",
+      "domain": "cycles",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "F003: up to 3 cycles per academic period, each with its own application window",
+      "requestSchema": "{ cycleNumber: number; academicPeriod: string; applicationStartAt: string; applicationEndAt: string; decisionActionDate?: string | null }",
+      "responseSchema": "{ id: string; cycleNumber: number; academicPeriod: string; applicationStartAt: string; applicationEndAt: string; decisionActionDate: string | null; status: \"draft_setup\" | \"open_for_applications\" | \"closed\" | \"decision_processing\" | \"results_published\" }",
+      "covers": [
+        "AC-006",
+        "AC-007",
+        "AC-052"
+      ]
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/cycles/:cycleId",
+      "domain": "cycles",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "PAGE-008 Cycle Detail",
+      "requestSchema": "none",
+      "responseSchema": "{ id: string; cycleNumber: number; academicPeriod: string; applicationStartAt: string; applicationEndAt: string; decisionActionDate: string | null; status: \"draft_setup\" | \"open_for_applications\" | \"closed\" | \"decision_processing\" | \"results_published\" }"
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/cycles/:cycleId",
+      "domain": "cycles",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "Q-030: cycle fields editable only in Draft/Setup",
+      "requestSchema": "{ cycleNumber?: number; academicPeriod?: string; applicationStartAt?: string; applicationEndAt?: string; decisionActionDate?: string | null }",
+      "responseSchema": "{ id: string; cycleNumber: number; academicPeriod: string; applicationStartAt: string; applicationEndAt: string; decisionActionDate: string | null; status: \"draft_setup\" | \"open_for_applications\" | \"closed\" | \"decision_processing\" | \"results_published\" }",
+      "covers": [
+        "AC-069"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "endpoint": "/api/cycles/:cycleId/status",
+      "domain": "cycles",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "Q-003/Q-029: Secretary opens and closes cycles manually",
+      "requestSchema": "{ status: \"open_for_applications\" | \"closed\" }",
+      "responseSchema": "{ id: string; cycleNumber: number; academicPeriod: string; applicationStartAt: string; applicationEndAt: string; decisionActionDate: string | null; status: \"draft_setup\" | \"open_for_applications\" | \"closed\" | \"decision_processing\" | \"results_published\" }",
+      "covers": [
+        "AC-047",
+        "AC-048",
+        "AC-049",
+        "AC-050"
+      ]
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/student/offerings",
+      "domain": "enrollment",
+      "auth": "required",
+      "audience": "user",
+      "prdJustification": "PAGE-002 Available Offerings: offerings of the open cycle with seats available (Q-022)",
+      "requestSchema": "none",
+      "responseSchema": "{ cycle: { id: string; cycleNumber: number; academicPeriod: string; status: \"draft_setup\" | \"open_for_applications\" | \"closed\" | \"decision_processing\" | \"results_published\"; applicationStartAt: string; applicationEndAt: string } | null; items: { id: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; prerequisites: { code: string; name: string }[]; myApplication: { id: string; status: \"submitted\" | \"canceled\" | \"decision_pending\" | \"enrolled\" | \"rejected\" } | null }[] }",
+      "covers": [
+        "AC-015",
+        "AC-054",
+        "AC-064"
+      ]
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/student/offerings/:offeringId",
+      "domain": "enrollment",
+      "auth": "required",
+      "audience": "user",
+      "prdJustification": "PAGE-003 Offering Detail: offering, prerequisites, cycle window, apply eligibility",
+      "requestSchema": "none",
+      "responseSchema": "{ id: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; prerequisites: { code: string; name: string }[]; cycle: { id: string; cycleNumber: number; status: \"draft_setup\" | \"open_for_applications\" | \"closed\" | \"decision_processing\" | \"results_published\"; applicationStartAt: string; applicationEndAt: string } | null; canApply: boolean; myApplication: { id: string; status: \"submitted\" | \"canceled\" | \"decision_pending\" | \"enrolled\" | \"rejected\" } | null }"
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/student/applications",
+      "domain": "enrollment",
+      "auth": "required",
+      "audience": "user",
+      "prdJustification": "PAGE-005 My Applications & Results: all own applications, newest first (Q-020)",
+      "requestSchema": "{ page?: number; pageSize?: number }",
+      "responseSchema": "{ items: { id: string; offeringId: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; cycleId: string; cycleNumber: number; submittedAt: string; status: \"submitted\" | \"canceled\" | \"decision_pending\" | \"enrolled\" | \"rejected\"; reason: \"enrolled\" | \"prerequisite_not_completed\" | \"no_seats_rank_too_low\" | null }[]; page: number; pageSize: number; total: number }",
+      "covers": [
+        "AC-029",
+        "AC-065",
+        "AC-075"
+      ]
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/student/applications",
+      "domain": "enrollment",
+      "auth": "required",
+      "audience": "user",
+      "prdJustification": "F005: student applies to an offering in the open cycle; one active application per offering",
+      "requestSchema": "{ offeringId: string }",
+      "responseSchema": "{ id: string; offeringId: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; cycleId: string; cycleNumber: number; submittedAt: string; status: \"submitted\" | \"canceled\" | \"decision_pending\" | \"enrolled\" | \"rejected\"; reason: \"enrolled\" | \"prerequisite_not_completed\" | \"no_seats_rank_too_low\" | null }",
+      "covers": [
+        "AC-012",
+        "AC-013",
+        "AC-014",
+        "AC-017",
+        "AC-051",
+        "AC-055"
+      ]
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/student/applications/:applicationId",
+      "domain": "enrollment",
+      "auth": "required",
+      "audience": "user",
+      "prdJustification": "PAGE-004 Application Confirmation/Status; only own applications",
+      "requestSchema": "none",
+      "responseSchema": "{ id: string; offeringId: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; cycleId: string; cycleNumber: number; submittedAt: string; status: \"submitted\" | \"canceled\" | \"decision_pending\" | \"enrolled\" | \"rejected\"; reason: \"enrolled\" | \"prerequisite_not_completed\" | \"no_seats_rank_too_low\" | null }",
+      "covers": [
+        "AC-028",
+        "AC-030",
+        "AC-031"
+      ]
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/student/applications/:applicationId/cancellation",
+      "domain": "enrollment",
+      "auth": "required",
+      "audience": "user",
+      "prdJustification": "F006: cancel while cycle Open; repeated cancel keeps state",
+      "requestSchema": "none",
+      "responseSchema": "{ id: string; offeringId: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; cycleId: string; cycleNumber: number; submittedAt: string; status: \"submitted\" | \"canceled\" | \"decision_pending\" | \"enrolled\" | \"rejected\"; reason: \"enrolled\" | \"prerequisite_not_completed\" | \"no_seats_rank_too_low\" | null }",
+      "covers": [
+        "AC-016",
+        "AC-018",
+        "AC-019",
+        "AC-072"
+      ]
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/cycles/:cycleId/decision-readiness",
+      "domain": "enrollment",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "Cycle dashboard unresolved data indicator; EH001 applicants with unresolved data (Q-007)",
+      "requestSchema": "none",
+      "responseSchema": "{ cycleId: string; canRun: boolean; unresolvedApplicants: { studentId: string; name: string }[] }",
+      "covers": [
+        "AC-056"
+      ]
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/cycles/:cycleId/decision-runs",
+      "domain": "enrollment",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "F007/F008: Secretary clicks Run Decision (or reruns before publication); processing is asynchronous (DEC-008)",
+      "requestSchema": "none",
+      "responseSchema": "{ id: string; cycleId: string; status: \"processing\" | \"completed_unpublished\" | \"failed\" | \"overwritten\" | \"published\"; startedAt: string; completedAt: string | null; failureMessage: string | null }",
+      "covers": [
+        "AC-020",
+        "AC-021",
+        "AC-024",
+        "AC-027"
+      ]
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/decision-runs/:runId",
+      "domain": "enrollment",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "Decision Processing state polled by Cycle Detail / Results (Q-018 failure surfaced)",
+      "requestSchema": "none",
+      "responseSchema": "{ id: string; cycleId: string; status: \"processing\" | \"completed_unpublished\" | \"failed\" | \"overwritten\" | \"published\"; startedAt: string; completedAt: string | null; failureMessage: string | null }",
+      "covers": [
+        "AC-058"
+      ]
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/cycles/:cycleId/results",
+      "domain": "enrollment",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "PAGE-015 Results: enrolled list, rejected list, reasons, rank, remaining seats, run status (F009)",
+      "requestSchema": "none",
+      "responseSchema": "{ cycleId: string; cycleStatus: \"draft_setup\" | \"open_for_applications\" | \"closed\" | \"decision_processing\" | \"results_published\"; latestRun: { id: string; cycleId: string; status: \"processing\" | \"completed_unpublished\" | \"failed\" | \"overwritten\" | \"published\"; startedAt: string; completedAt: string | null; failureMessage: string | null } | null; offerings: { offeringId: string; disciplineCode: string; sectionCode: string; seatCapacity: number; availableSeats: number; remainingSeats: number; enrolled: { applicationId: string; studentId: string; name: string; rankPosition: number; completedCredits: number; gradeAverage: number; submittedAt: string }[]; rejected: { applicationId: string; studentId: string; name: string; rankPosition: number | null; reason: \"enrolled\" | \"prerequisite_not_completed\" | \"no_seats_rank_too_low\" }[] }[] }",
+      "covers": [
+        "AC-022",
+        "AC-023",
+        "AC-053",
+        "AC-057",
+        "AC-061"
+      ]
+    },
+    {
+      "method": "POST",
+      "endpoint": "/api/cycles/:cycleId/publication",
+      "domain": "enrollment",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "F008/US007: publish locked results",
+      "requestSchema": "none",
+      "responseSchema": "{ cycleId: string; status: \"results_published\"; publishedAt: string }",
+      "covers": [
+        "AC-025",
+        "AC-026",
+        "AC-060"
+      ]
+    },
+    {
+      "method": "GET",
+      "endpoint": "/api/audit-log",
+      "domain": "audit",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "F010/PAGE-016 Audit Log: result-affecting changes, newest first",
+      "requestSchema": "{ page?: number; pageSize?: number }",
+      "responseSchema": "{ items: { id: string; timestamp: string; actor: { id: string; name: string }; actionType: \"seat_capacity_changed\" | \"prerequisites_changed\" | \"completed_credits_changed\" | \"grade_average_changed\" | \"application_canceled\" | \"application_submitted\" | \"decision_run\" | \"decision_rerun\" | \"results_published\"; objectType: string; objectId: string; summary: string; before: unknown; after: unknown }[]; page: number; pageSize: number; total: number }",
+      "covers": [
+        "AC-033",
+        "AC-034",
+        "AC-035",
+        "AC-062"
+      ]
+    }
+  ]
+}

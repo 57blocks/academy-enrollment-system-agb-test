@@ -1,0 +1,122 @@
+{
+  "stack": [
+    {
+      "category": "language",
+      "choice": "TypeScript 5 (strict)",
+      "why": "One language for web, API and shared validation/state machines (DEC-001)"
+    },
+    {
+      "category": "runtime",
+      "choice": "Node.js 22 LTS",
+      "why": "Current LTS line with long support window; Fastify and Prisma both support it"
+    },
+    {
+      "category": "package-manager",
+      "choice": "pnpm workspaces",
+      "why": "Monorepo with apps/web, apps/api, packages/shared sharing one lockfile (DEC-001)"
+    },
+    {
+      "category": "frontend",
+      "choice": "React 19 + React Router v7 (SPA mode) + Vite",
+      "why": "Authenticated workbenches need no SSR; dedicated agb conventions pack (DEC-002)"
+    },
+    {
+      "category": "frontend-data",
+      "choice": "TanStack Query",
+      "why": "Shared server-state cache with polling for decision runs (DEC-013)"
+    },
+    {
+      "category": "backend",
+      "choice": "Fastify 5 with @fastify/cookie, @fastify/helmet, @fastify/rate-limit",
+      "why": "Schema-first REST API with the cookie, header and rate-limit plugins DEC-005/DEC-014 need (DEC-003)"
+    },
+    {
+      "category": "validation",
+      "choice": "zod schemas in packages/shared",
+      "why": "Same rules and copy on both sides of the wire (INV-006)"
+    },
+    {
+      "category": "database",
+      "choice": "PostgreSQL 16",
+      "why": "Transactions, partial unique indexes, decimals (DEC-004)"
+    },
+    {
+      "category": "orm",
+      "choice": "Prisma (schema: _contracts/schema.prisma, migrations via prisma migrate)",
+      "why": "Supported migration workflow; schema is the single table definition (DEC-004)"
+    },
+    {
+      "category": "password-hashing",
+      "choice": "argon2id (argon2 package)",
+      "why": "Memory-hard hashing for seeded account passwords (DEC-005)"
+    },
+    {
+      "category": "deployment",
+      "choice": "Docker Compose: db + api (single instance) + web behind a reverse proxy",
+      "why": "Pilot scale fits one instance; in-process decision job requires it (DEC-016)"
+    }
+  ],
+  "layout": {
+    "tree": [
+      "apps/",
+      "  web/            # React Router SPA (Vite)",
+      "    app/routes/   # one route module per PAGE-*",
+      "  api/            # Fastify API",
+      "    src/<domain>/ # auth, catalog, academic, cycles, enrollment, audit, platform",
+      "packages/",
+      "  shared/         # state machines, validation + copy, API types",
+      "_contracts/       # api-routes.json, schema.prisma",
+      "seed/             # accounts.example.json (real seed files are git-ignored)",
+      "e2e/              # Playwright specs",
+      "docker-compose.yml"
+    ],
+    "moduleConvention": [
+      "apps/api/src/<domain>/<domain>.routes.ts — registers routes, role guard and schemas only",
+      "apps/api/src/<domain>/<domain>.service.ts — business logic; all writes inside one transaction with recordAudit (DEC-011)",
+      "packages/shared/src/<topic>.ts — zod schemas, error copy, state machine tables, display-status helpers",
+      "apps/web/app/routes/<page>.tsx — one route module per PAGE-*; data via TanStack Query hooks in apps/web/app/api/"
+    ],
+    "why": "Domains map 1:1 to arch components (CMP-002..007) so each coding task touches one folder; shared rules live in one package (INV-002, INV-006)"
+  },
+  "testing": {
+    "levels": [
+      {
+        "level": "unit",
+        "tool": "vitest",
+        "coverage": 80,
+        "why": "Ranking/allocation (INV-001), seats (INV-004), state machines and validation are pure and the costliest to get wrong"
+      },
+      {
+        "level": "integration",
+        "tool": "vitest + real PostgreSQL (docker compose db) via Fastify inject",
+        "why": "Transactions, partial unique indexes, edit lock and audit-in-transaction only show up against a real database"
+      },
+      {
+        "level": "e2e",
+        "tool": "playwright",
+        "why": "Key Student and Secretary paths across the 17 pages must click through end to end"
+      }
+    ],
+    "howToRun": "pnpm test:all"
+  },
+  "environments": [
+    {
+      "id": "dev",
+      "operatedBy": "Our team",
+      "data": "Synthetic (PRD sample data seed)",
+      "purpose": "Local development and automated tests"
+    },
+    {
+      "id": "staging",
+      "operatedBy": "Our team",
+      "data": "Synthetic",
+      "purpose": "Client acceptance demos of the full cycle"
+    },
+    {
+      "id": "prod",
+      "operatedBy": "Client (university)",
+      "data": "Real student data",
+      "purpose": "Pilot enrollment cycles"
+    }
+  ]
+}

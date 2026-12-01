@@ -701,6 +701,24 @@
       "answeredBy": "Diogo Silveira",
       "answeredAt": "2026-12-01",
       "answer": "Don't use — unrelated to the product"
+    },
+    {
+      "id": "Q-039",
+      "question": "Which language, frontend, backend, data layer, API style, hosting and test tools does this project use?",
+      "kind": "decision",
+      "audience": "tech",
+      "blocks": [
+        "arch"
+      ],
+      "rule": "stack-unknown",
+      "source": "preflight stack-unknown; recommendation table in /agb-arch → DEC-001..DEC-004, DEC-016, .ab/platform.json",
+      "cost": "No stack ⇒ stack-gated checks and conventions packs cannot apply",
+      "owner": "Our architect",
+      "stage": "arch",
+      "answer": "Accepted the full recommendation: TypeScript pnpm monorepo, React Router v7 SPA (Vite), Fastify, Prisma + PostgreSQL, REST, Docker Compose single API instance, Vitest + Playwright",
+      "answeredBy": "Diogo Silveira",
+      "answeredAt": "2026-12-01",
+      "via": "accept-recommended"
     }
   ]
 }

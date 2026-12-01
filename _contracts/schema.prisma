@@ -1,0 +1,271 @@
+// Single source of truth for the database schema (DEC-004).
+// Evolve only through `prisma migrate dev --name <change>`; never `prisma db push`.
+// The first migration is generated in the coding stage once apps/api exists.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  student
+  secretary
+}
+
+enum AccountStatus {
+  active
+  inactive
+}
+
+enum CycleStatus {
+  draft_setup
+  open_for_applications
+  closed
+  decision_processing
+  results_published
+}
+
+enum ReviewStatus {
+  complete
+  needs_secretary_review
+}
+
+// decision_pending is derived for display (DEC-018), never stored.
+enum ApplicationStatus {
+  submitted
+  canceled
+  enrolled
+  rejected
+}
+
+enum ResultReason {
+  enrolled
+  prerequisite_not_completed
+  no_seats_rank_too_low
+}
+
+enum DecisionRunStatus {
+  processing
+  completed_unpublished
+  failed
+  overwritten
+  published
+}
+
+enum AuditAction {
+  seat_capacity_changed
+  prerequisites_changed
+  completed_credits_changed
+  grade_average_changed
+  application_canceled
+  application_submitted
+  decision_run
+  decision_rerun
+  results_published
+}
+
+model User {
+  id            String        @id // e.g. S001, SEC001 — also the final ranking tie-breaker
+  role          Role
+  name          String
+  email         String        @unique // stored lower-cased
+  passwordHash  String        @map("password_hash") // argon2id (DEC-005)
+  accountStatus AccountStatus @default(active) @map("account_status")
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  sessions        Session[]
+  academicProfile AcademicProfile?
+  applications    Application[]
+
+  @@map("users")
+}
+
+model Session {
+  id         String   @id @default(uuid())
+  tokenHash  String   @unique @map("token_hash") // sha256 of the opaque cookie token
+  userId     String   @map("user_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+  expiresAt  DateTime @map("expires_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Discipline {
+  id          String   @id @default(uuid())
+  code        String
+  codeKey     String   @unique @map("code_key") // lower(code): case-insensitive uniqueness (Q-012)
+  name        String
+  creditValue Int      @map("credit_value") // whole number >= 1 (Q-011)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  prerequisites  DisciplinePrerequisite[] @relation("DisciplineHasPrerequisite")
+  prerequisiteOf DisciplinePrerequisite[] @relation("PrerequisiteOfDiscipline")
+  offerings      Offering[]
+  completedBy    AcademicProfileDiscipline[]
+
+  @@map("disciplines")
+}
+
+model DisciplinePrerequisite {
+  disciplineId   String     @map("discipline_id")
+  prerequisiteId String     @map("prerequisite_id") // never equal to disciplineId (Q-012)
+  discipline     Discipline @relation("DisciplineHasPrerequisite", fields: [disciplineId], references: [id], onDelete: Cascade)
+  prerequisite   Discipline @relation("PrerequisiteOfDiscipline", fields: [prerequisiteId], references: [id])
+
+  @@id([disciplineId, prerequisiteId])
+  @@map("discipline_prerequisites")
+}
+
+model Offering {
+  id             String   @id @default(uuid())
+  disciplineId   String   @map("discipline_id")
+  academicPeriod String   @map("academic_period")
+  sectionCode    String   @map("section_code")
+  seatCapacity   Int      @map("seat_capacity") // whole number >= 1 (Q-010)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  discipline     Discipline @relation(fields: [disciplineId], references: [id])
+
+  applications Application[]
+  results      EnrollmentResult[]
+
+  @@unique([disciplineId, academicPeriod, sectionCode]) // Q-013
+  @@index([academicPeriod])
+  @@map("offerings")
+}
+
+model EnrollmentCycle {
+  id                 String      @id @default(uuid())
+  cycleNumber        Int         @map("cycle_number") // 1..3
+  academicPeriod     String      @map("academic_period")
+  applicationStartAt DateTime    @map("application_start_at") // informational (Q-003)
+  applicationEndAt   DateTime    @map("application_end_at")
+  decisionActionDate DateTime?   @map("decision_action_date") // optional, informational (Q-026)
+  status             CycleStatus @default(draft_setup)
+  createdAt          DateTime    @default(now()) @map("created_at")
+  updatedAt          DateTime    @updatedAt @map("updated_at")
+
+  applications Application[]
+  decisionRuns DecisionRun[]
+
+  @@unique([academicPeriod, cycleNumber]) // Q-004
+  @@map("enrollment_cycles")
+}
+
+model AcademicProfile {
+  studentId        String       @id @map("student_id")
+  completedCredits Int?         @map("completed_credits") // whole number >= 0 (Q-011)
+  gradeAverage     Decimal?     @map("grade_average") @db.Decimal(4, 2) // 0.00–10.00 (Q-011)
+  reviewStatus     ReviewStatus @default(needs_secretary_review) @map("review_status")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+  student          User         @relation(fields: [studentId], references: [id])
+
+  completedDisciplines AcademicProfileDiscipline[]
+
+  @@map("academic_profiles")
+}
+
+model AcademicProfileDiscipline {
+  studentId    String          @map("student_id")
+  disciplineId String          @map("discipline_id")
+  profile      AcademicProfile @relation(fields: [studentId], references: [studentId], onDelete: Cascade)
+  discipline   Discipline      @relation(fields: [disciplineId], references: [id])
+
+  @@id([studentId, disciplineId])
+  @@map("academic_profile_disciplines")
+}
+
+model Application {
+  id          String            @id @default(uuid())
+  studentId   String            @map("student_id")
+  offeringId  String            @map("offering_id")
+  cycleId     String            @map("cycle_id")
+  submittedAt DateTime          @default(now()) @map("submitted_at") @db.Timestamptz(3) // server clock, ms precision (DEC-015)
+  status      ApplicationStatus @default(submitted)
+  reason      ResultReason?     // set at publication
+  canceledAt  DateTime?         @map("canceled_at")
+  student     User              @relation(fields: [studentId], references: [id])
+  offering    Offering          @relation(fields: [offeringId], references: [id])
+  cycle       EnrollmentCycle   @relation(fields: [cycleId], references: [id])
+
+  results EnrollmentResult[]
+
+  // "One active application per offering" is a partial unique index created in the
+  // initial migration (Prisma cannot express it):
+  //   CREATE UNIQUE INDEX ux_applications_active ON applications (student_id, offering_id, cycle_id)
+  //   WHERE status = 'submitted';   (DEC-010)
+  @@index([studentId, submittedAt(sort: Desc)], map: "ix_applications_student_submitted")
+  @@index([cycleId, offeringId, status], map: "ix_applications_cycle_offering_status")
+  @@map("applications")
+}
+
+model DecisionRun {
+  id             String            @id @default(uuid())
+  cycleId        String            @map("cycle_id")
+  status         DecisionRunStatus @default(processing)
+  isRerun        Boolean           @default(false) @map("is_rerun")
+  triggeredById  String            @map("triggered_by_id")
+  startedAt      DateTime          @default(now()) @map("started_at")
+  completedAt    DateTime?         @map("completed_at")
+  failureMessage String?           @map("failure_message")
+  cycle          EnrollmentCycle   @relation(fields: [cycleId], references: [id])
+
+  results EnrollmentResult[]
+
+  // At most one processing run system-wide — partial unique index in the initial migration:
+  //   CREATE UNIQUE INDEX ux_decision_runs_processing ON decision_runs ((true)) WHERE status = 'processing';  (DEC-009)
+  @@index([cycleId, startedAt(sort: Desc)])
+  @@map("decision_runs")
+}
+
+model EnrollmentResult {
+  id                       String          @id @default(uuid())
+  decisionRunId            String          @map("decision_run_id")
+  applicationId            String          @map("application_id")
+  studentId                String          @map("student_id")
+  offeringId               String          @map("offering_id")
+  decision                 String          // "enrolled" | "rejected"
+  reason                   ResultReason
+  rankPosition             Int?            @map("rank_position") // null when prerequisite not completed
+  priorityCompletedCredits Int             @map("priority_completed_credits") // snapshot (DEC-012)
+  priorityGradeAverage     Decimal         @map("priority_grade_average") @db.Decimal(4, 2)
+  publishedAt              DateTime?       @map("published_at")
+  decisionRun              DecisionRun     @relation(fields: [decisionRunId], references: [id], onDelete: Cascade)
+  application              Application     @relation(fields: [applicationId], references: [id])
+  offering                 Offering        @relation(fields: [offeringId], references: [id])
+
+  @@unique([decisionRunId, applicationId])
+  @@index([offeringId, decision], map: "ix_enrollment_results_offering_decision")
+  @@map("enrollment_results")
+}
+
+model AuditLogEntry {
+  id          String      @id @default(uuid())
+  timestamp   DateTime    @default(now())
+  actorUserId String      @map("actor_user_id")
+  actionType  AuditAction @map("action_type")
+  objectType  String      @map("object_type")
+  objectId    String      @map("object_id")
+  beforeValue Json?       @map("before_value")
+  afterValue  Json?       @map("after_value")
+  summary     String
+
+  @@index([timestamp(sort: Desc)], map: "ix_audit_log_entries_timestamp")
+  @@map("audit_log_entries")
+}
+
+// Global setup/preload edit lock held while a decision run is processing (DEC-009, Q-019).
+model EditLock {
+  id            String   @id @default("global")
+  decisionRunId String   @map("decision_run_id")
+  acquiredAt    DateTime @default(now()) @map("acquired_at")
+
+  @@map("edit_locks")
+}

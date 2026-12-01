@@ -28,5 +28,19 @@
   "externalSkillsQuestions": [
     "Q-900"
   ],
-  "vertical": "none"
+  "vertical": "none",
+  "stack": {
+    "languages": [
+      "ts"
+    ],
+    "frontend": [
+      "react-router"
+    ],
+    "backend": [
+      "fastify"
+    ],
+    "data": [
+      "prisma"
+    ]
+  }
 }

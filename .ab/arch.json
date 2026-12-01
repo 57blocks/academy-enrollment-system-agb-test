@@ -1,0 +1,373 @@
+{
+  "components": [
+    {
+      "id": "CMP-001",
+      "name": "Platform foundation (repo skeleton, process entry, health check, edit lock, shared state machines & validation)",
+      "domain": "platform",
+      "foundation": "Owns the repo skeleton, Fastify bootstrap, GET /health, the global edit lock and packages/shared (state machines, validation rules + copy) that every other component imports",
+      "owns": {
+        "endpoints": [
+          "GET /health"
+        ],
+        "tables": [
+          "edit_locks"
+        ]
+      }
+    },
+    {
+      "id": "CMP-002",
+      "name": "Auth & sessions",
+      "domain": "auth",
+      "owns": {
+        "endpoints": [
+          "POST /api/auth/login",
+          "POST /api/auth/logout",
+          "GET /api/auth/me"
+        ],
+        "tables": [
+          "users",
+          "sessions"
+        ]
+      },
+      "dependsOn": [
+        "CMP-001"
+      ]
+    },
+    {
+      "id": "CMP-003",
+      "name": "Audit log",
+      "domain": "audit",
+      "owns": {
+        "endpoints": [
+          "GET /api/audit-log"
+        ],
+        "tables": [
+          "audit_log_entries"
+        ]
+      },
+      "dependsOn": [
+        "CMP-001",
+        "CMP-002"
+      ]
+    },
+    {
+      "id": "CMP-004",
+      "name": "Catalog (disciplines, prerequisites, offerings)",
+      "domain": "catalog",
+      "owns": {
+        "endpoints": [
+          "GET /api/disciplines",
+          "POST /api/disciplines",
+          "GET /api/disciplines/:disciplineId",
+          "PATCH /api/disciplines/:disciplineId",
+          "GET /api/offerings",
+          "POST /api/offerings",
+          "GET /api/offerings/:offeringId",
+          "PATCH /api/offerings/:offeringId"
+        ],
+        "tables": [
+          "disciplines",
+          "discipline_prerequisites",
+          "offerings"
+        ]
+      },
+      "dependsOn": [
+        "CMP-001",
+        "CMP-002",
+        "CMP-003"
+      ]
+    },
+    {
+      "id": "CMP-005",
+      "name": "Student academic data",
+      "domain": "academic",
+      "owns": {
+        "endpoints": [
+          "GET /api/students",
+          "GET /api/students/:studentId",
+          "PUT /api/students/:studentId/academic-profile",
+          "GET /api/me/academic-profile"
+        ],
+        "tables": [
+          "academic_profiles",
+          "academic_profile_disciplines"
+        ]
+      },
+      "dependsOn": [
+        "CMP-001",
+        "CMP-002",
+        "CMP-003",
+        "CMP-004"
+      ]
+    },
+    {
+      "id": "CMP-006",
+      "name": "Enrollment cycles",
+      "domain": "cycles",
+      "owns": {
+        "endpoints": [
+          "GET /api/cycles",
+          "POST /api/cycles",
+          "GET /api/cycles/:cycleId",
+          "PATCH /api/cycles/:cycleId",
+          "PATCH /api/cycles/:cycleId/status"
+        ],
+        "tables": [
+          "enrollment_cycles"
+        ]
+      },
+      "dependsOn": [
+        "CMP-001",
+        "CMP-002",
+        "CMP-004"
+      ]
+    },
+    {
+      "id": "CMP-007",
+      "name": "Applications, decision runs, results & publication",
+      "domain": "enrollment",
+      "owns": {
+        "endpoints": [
+          "GET /api/student/offerings",
+          "GET /api/student/offerings/:offeringId",
+          "GET /api/student/applications",
+          "POST /api/student/applications",
+          "GET /api/student/applications/:applicationId",
+          "POST /api/student/applications/:applicationId/cancellation",
+          "GET /api/cycles/:cycleId/decision-readiness",
+          "POST /api/cycles/:cycleId/decision-runs",
+          "GET /api/decision-runs/:runId",
+          "GET /api/cycles/:cycleId/results",
+          "POST /api/cycles/:cycleId/publication"
+        ],
+        "tables": [
+          "applications",
+          "decision_runs",
+          "enrollment_results"
+        ]
+      },
+      "dependsOn": [
+        "CMP-001",
+        "CMP-002",
+        "CMP-003",
+        "CMP-004",
+        "CMP-005",
+        "CMP-006"
+      ]
+    },
+    {
+      "id": "CMP-008",
+      "name": "Web app (Student + Secretary workbenches)",
+      "domain": "web",
+      "owns": {
+        "pages": [
+          "PAGE-001",
+          "PAGE-002",
+          "PAGE-003",
+          "PAGE-004",
+          "PAGE-005",
+          "PAGE-006",
+          "PAGE-007",
+          "PAGE-008",
+          "PAGE-009",
+          "PAGE-010",
+          "PAGE-011",
+          "PAGE-012",
+          "PAGE-013",
+          "PAGE-014",
+          "PAGE-015",
+          "PAGE-016",
+          "PAGE-017"
+        ]
+      },
+      "dependsOn": [
+        "CMP-002",
+        "CMP-003",
+        "CMP-004",
+        "CMP-005",
+        "CMP-006",
+        "CMP-007"
+      ]
+    }
+  ],
+  "constraints": [
+    {
+      "id": "CON-001",
+      "target": "Decision run completes in under 5 minutes for the pilot dataset (~1,000 students, ~100 offerings, ~5,000 applications per cycle — Q-005, provisional)",
+      "landsOn": {
+        "endpoints": [
+          "POST /api/cycles/:cycleId/decision-runs"
+        ],
+        "tables": [
+          "decision_runs",
+          "enrollment_results"
+        ]
+      }
+    },
+    {
+      "id": "CON-002",
+      "target": "A decision run still processing 10 minutes after start is marked failed and the edit lock released (Q-018)",
+      "landsOn": {
+        "endpoints": [
+          "POST /api/cycles/:cycleId/decision-runs",
+          "GET /api/decision-runs/:runId"
+        ],
+        "tables": [
+          "decision_runs",
+          "edit_locks"
+        ]
+      }
+    }
+  ],
+  "invariants": [
+    {
+      "id": "INV-001",
+      "rule": "Eligibility, ranking (completed credits desc, grade average desc, submittedAt asc, student id asc) and seat allocation are computed only by one pure function `allocate()` in apps/api/src/enrollment/decision-engine.ts; no endpoint, job or test helper re-implements any part of it",
+      "owners": [
+        "POST /api/cycles/:cycleId/decision-runs"
+      ]
+    },
+    {
+      "id": "INV-002",
+      "rule": "Status transitions of cycles, applications and decision runs go only through the transition tables in packages/shared/src/state-machines.ts (assertTransition); no code writes a `status` column without calling it",
+      "owners": [
+        "PATCH /api/cycles/:cycleId/status",
+        "POST /api/cycles/:cycleId/decision-runs",
+        "POST /api/cycles/:cycleId/publication",
+        "POST /api/student/applications/:applicationId/cancellation"
+      ]
+    },
+    {
+      "id": "INV-003",
+      "rule": "Every result-affecting change (seat capacity, prerequisites, completed credits, grade average, application submit/cancel, decision run/rerun, publication) writes its audit entry through `recordAudit(tx, …)` in apps/api/src/audit/ inside the same database transaction as the change",
+      "owners": [
+        "PATCH /api/offerings/:offeringId",
+        "PATCH /api/disciplines/:disciplineId",
+        "PUT /api/students/:studentId/academic-profile",
+        "POST /api/student/applications",
+        "POST /api/student/applications/:applicationId/cancellation",
+        "POST /api/cycles/:cycleId/decision-runs",
+        "POST /api/cycles/:cycleId/publication"
+      ]
+    },
+    {
+      "id": "INV-004",
+      "rule": "An offering's available seats in a cycle (seatCapacity minus students enrolled in it by earlier published cycles of the same period, floored at 0 — Q-004, Q-033) is computed only by `availableSeats()` in apps/api/src/enrollment/seats.ts; the student offering list, the decision engine and the results page all call it",
+      "owners": [
+        "GET /api/student/offerings",
+        "GET /api/cycles/:cycleId/results",
+        "POST /api/cycles/:cycleId/decision-runs"
+      ]
+    },
+    {
+      "id": "INV-005",
+      "rule": "Every setup/preload write endpoint (disciplines, offerings, cycles, academic profiles) checks the global edit lock through the single guard `assertNotLocked(tx)` in apps/api/src/platform/edit-lock.ts and fails with 423 EDIT_LOCKED",
+      "owners": [
+        "POST /api/disciplines",
+        "PATCH /api/disciplines/:disciplineId",
+        "POST /api/offerings",
+        "PATCH /api/offerings/:offeringId",
+        "POST /api/cycles",
+        "PATCH /api/cycles/:cycleId",
+        "PATCH /api/cycles/:cycleId/status",
+        "PUT /api/students/:studentId/academic-profile"
+      ]
+    },
+    {
+      "id": "INV-006",
+      "rule": "Field validation rules and their user-facing error copy (PRD Validation Error Copy + Q-010..Q-013) are defined once in packages/shared/src/validation.ts and used by both the web forms and the API handlers",
+      "owners": [
+        "POST /api/disciplines",
+        "POST /api/offerings",
+        "POST /api/cycles",
+        "PUT /api/students/:studentId/academic-profile"
+      ]
+    },
+    {
+      "id": "INV-007",
+      "rule": "Student-scoped endpoints read only rows whose student_id equals the session user's id, filtered in the query (never fetched then checked); another student's application id yields 404",
+      "owners": [
+        "GET /api/student/applications",
+        "GET /api/student/applications/:applicationId",
+        "POST /api/student/applications/:applicationId/cancellation",
+        "GET /api/me/academic-profile"
+      ]
+    }
+  ],
+  "dataScale": [
+    {
+      "table": "applications",
+      "rows": {
+        "initial": 0,
+        "perYear": 30000,
+        "horizonYears": 3
+      },
+      "source": "Q-005",
+      "accessPaths": [
+        {
+          "id": "AP-001",
+          "query": "Student's own applications newest first, offset pages of 50",
+          "endpoints": [
+            "GET /api/student/applications"
+          ],
+          "indexes": [
+            "ix_applications_student_submitted"
+          ]
+        },
+        {
+          "id": "AP-002",
+          "query": "Applicants of one cycle per offering (decision run, readiness, results)",
+          "endpoints": [
+            "POST /api/cycles/:cycleId/decision-runs",
+            "GET /api/cycles/:cycleId/decision-readiness"
+          ],
+          "indexes": [
+            "ix_applications_cycle_offering_status"
+          ]
+        }
+      ]
+    },
+    {
+      "table": "enrollment_results",
+      "rows": {
+        "initial": 0,
+        "perYear": 30000,
+        "horizonYears": 3
+      },
+      "source": "Q-005",
+      "accessPaths": [
+        {
+          "id": "AP-003",
+          "query": "Enrolled count per offering across published runs (available seats)",
+          "endpoints": [
+            "GET /api/student/offerings"
+          ],
+          "indexes": [
+            "ix_enrollment_results_offering_decision"
+          ]
+        }
+      ]
+    },
+    {
+      "table": "audit_log_entries",
+      "rows": {
+        "initial": 0,
+        "perYear": 60000,
+        "horizonYears": 3
+      },
+      "source": "Q-005",
+      "accessPaths": [
+        {
+          "id": "AP-004",
+          "query": "Audit log newest first, offset pages of 50",
+          "endpoints": [
+            "GET /api/audit-log"
+          ],
+          "indexes": [
+            "ix_audit_log_entries_timestamp"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,218 @@
+{
+  "decisions": [
+    {
+      "id": "DEC-001",
+      "title": "TypeScript in one pnpm monorepo (apps/web, apps/api, packages/shared)",
+      "domains": [],
+      "endpoints": [],
+      "tables": [],
+      "crossCuttingReason": "Language and repo layout govern every domain's code and imports; there is no narrower endpoint or table it lands on"
+    },
+    {
+      "id": "DEC-002",
+      "title": "Frontend: React Router v7 as a client-rendered SPA built with Vite",
+      "domains": [
+        "web"
+      ],
+      "endpoints": [],
+      "tables": []
+    },
+    {
+      "id": "DEC-003",
+      "title": "Backend: Fastify REST API",
+      "domains": [],
+      "endpoints": [],
+      "tables": [],
+      "crossCuttingReason": "Every API domain is built on it; it lands on no single endpoint or table"
+    },
+    {
+      "id": "DEC-004",
+      "title": "Data: PostgreSQL with Prisma ORM and migrations",
+      "domains": [],
+      "endpoints": [],
+      "tables": [],
+      "crossCuttingReason": "Every table in every domain is defined through it; listing all tables here would add no routing information"
+    },
+    {
+      "id": "DEC-005",
+      "title": "Authentication: seeded accounts, email + password, DB-backed opaque sessions in an httpOnly cookie",
+      "domains": [
+        "auth"
+      ],
+      "endpoints": [
+        "POST /api/auth/login",
+        "POST /api/auth/logout",
+        "GET /api/auth/me"
+      ],
+      "tables": [
+        "users",
+        "sessions"
+      ]
+    },
+    {
+      "id": "DEC-006",
+      "title": "One error shape: HTTP status + { code, message, fieldErrors? }",
+      "domains": [],
+      "endpoints": [],
+      "tables": [],
+      "crossCuttingReason": "Applies to every endpoint in every domain; listing all 33 endpoints would make it compete with domain decisions in injection"
+    },
+    {
+      "id": "DEC-007",
+      "title": "List pagination: offset pages of 50",
+      "domains": [],
+      "endpoints": [
+        "GET /api/disciplines",
+        "GET /api/offerings",
+        "GET /api/students",
+        "GET /api/cycles",
+        "GET /api/student/applications",
+        "GET /api/audit-log"
+      ],
+      "tables": []
+    },
+    {
+      "id": "DEC-008",
+      "title": "Decision run executes asynchronously in-process; POST answers 202 and the client polls",
+      "domains": [],
+      "endpoints": [
+        "POST /api/cycles/:cycleId/decision-runs",
+        "GET /api/decision-runs/:runId"
+      ],
+      "tables": [
+        "decision_runs",
+        "enrollment_cycles",
+        "enrollment_results"
+      ]
+    },
+    {
+      "id": "DEC-009",
+      "title": "Edit lock and single active run enforced in the database",
+      "domains": [],
+      "endpoints": [
+        "POST /api/cycles/:cycleId/decision-runs"
+      ],
+      "tables": [
+        "edit_locks",
+        "decision_runs"
+      ]
+    },
+    {
+      "id": "DEC-010",
+      "title": "Retry safety by natural keys, not idempotency keys",
+      "domains": [],
+      "endpoints": [
+        "POST /api/student/applications",
+        "POST /api/student/applications/:applicationId/cancellation",
+        "POST /api/disciplines",
+        "POST /api/offerings",
+        "POST /api/cycles",
+        "POST /api/cycles/:cycleId/publication"
+      ],
+      "tables": [
+        "applications",
+        "disciplines",
+        "offerings",
+        "enrollment_cycles"
+      ]
+    },
+    {
+      "id": "DEC-011",
+      "title": "Each write is one database transaction, audit entry included",
+      "domains": [],
+      "endpoints": [],
+      "tables": [
+        "audit_log_entries"
+      ]
+    },
+    {
+      "id": "DEC-012",
+      "title": "Results stored per run with priority snapshots; rerun replaces only on success",
+      "domains": [],
+      "endpoints": [
+        "GET /api/cycles/:cycleId/results",
+        "POST /api/cycles/:cycleId/publication"
+      ],
+      "tables": [
+        "enrollment_results",
+        "decision_runs",
+        "applications"
+      ]
+    },
+    {
+      "id": "DEC-013",
+      "title": "Web server state: shared TanStack Query cache",
+      "domains": [
+        "web"
+      ],
+      "endpoints": [],
+      "tables": []
+    },
+    {
+      "id": "DEC-014",
+      "title": "Browser calls the API directly on the same origin; CSRF and header hardening",
+      "domains": [
+        "web",
+        "auth"
+      ],
+      "endpoints": [],
+      "tables": []
+    },
+    {
+      "id": "DEC-015",
+      "title": "Timestamps: UTC timestamptz with millisecond precision, server-generated",
+      "domains": [],
+      "endpoints": [],
+      "tables": [
+        "applications",
+        "enrollment_cycles"
+      ]
+    },
+    {
+      "id": "DEC-016",
+      "title": "Deployment: Docker Compose with a single API instance",
+      "domains": [],
+      "endpoints": [],
+      "tables": [],
+      "crossCuttingReason": "Deployment topology constrains every API domain (single process) and the web build; it lands on no specific endpoint or table"
+    },
+    {
+      "id": "DEC-017",
+      "title": "Authorization: role guard per route plus owner-scoped queries",
+      "domains": [],
+      "endpoints": [],
+      "tables": [],
+      "crossCuttingReason": "Applies to every authenticated endpoint across all domains"
+    },
+    {
+      "id": "DEC-018",
+      "title": "`decision_pending` is derived for display, not stored",
+      "domains": [],
+      "endpoints": [
+        "GET /api/student/applications",
+        "GET /api/student/applications/:applicationId",
+        "GET /api/student/offerings"
+      ],
+      "tables": [
+        "applications"
+      ]
+    },
+    {
+      "id": "DEC-019",
+      "title": "Write feedback: wait for the server, no optimistic updates",
+      "domains": [
+        "web"
+      ],
+      "endpoints": [],
+      "tables": []
+    },
+    {
+      "id": "DEC-020",
+      "title": "API evolution: one contract version, additive optional fields only",
+      "domains": [],
+      "endpoints": [],
+      "tables": [],
+      "crossCuttingReason": "Governs how every endpoint in every domain may change"
+    }
+  ]
+}
