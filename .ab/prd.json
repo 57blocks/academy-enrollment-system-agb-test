@@ -195,6 +195,13 @@
           "type": "link",
           "interaction": "click",
           "effect": "open Available Offerings /student/offerings"
+        },
+        {
+          "id": "IC-03",
+          "name": "Pagination",
+          "type": "button",
+          "interaction": "click",
+          "effect": "show next/previous 50 applications in place"
         }
       ],
       "staticElements": [
@@ -259,6 +266,13 @@
           "type": "link",
           "interaction": "click",
           "effect": "open Student Academic Data /secretary/students"
+        },
+        {
+          "id": "IC-04",
+          "name": "Pagination",
+          "type": "button",
+          "interaction": "click",
+          "effect": "show next/previous 50 cycles in place"
         }
       ],
       "staticElements": [
@@ -323,6 +337,41 @@
           "type": "link",
           "interaction": "click",
           "effect": "return to Cycle Management Dashboard /secretary/cycles"
+        },
+        {
+          "id": "IC-07",
+          "name": "Cycle number",
+          "type": "input",
+          "interaction": "type",
+          "effect": "set cycle number 1–3"
+        },
+        {
+          "id": "IC-08",
+          "name": "Academic period",
+          "type": "input",
+          "interaction": "type",
+          "effect": "set academic period"
+        },
+        {
+          "id": "IC-09",
+          "name": "Application start",
+          "type": "input",
+          "interaction": "choose date-time",
+          "effect": "set application_start_at"
+        },
+        {
+          "id": "IC-10",
+          "name": "Application end",
+          "type": "input",
+          "interaction": "choose date-time",
+          "effect": "set application_end_at"
+        },
+        {
+          "id": "IC-11",
+          "name": "Decision action date",
+          "type": "input",
+          "interaction": "choose date-time",
+          "effect": "set optional decision_action_date"
         }
       ],
       "staticElements": [
@@ -361,6 +410,13 @@
           "type": "link",
           "interaction": "click",
           "effect": "open Discipline Detail/Edit /secretary/disciplines/:disciplineId"
+        },
+        {
+          "id": "IC-03",
+          "name": "Pagination",
+          "type": "button",
+          "interaction": "click",
+          "effect": "show next/previous 50 disciplines in place"
         }
       ],
       "staticElements": [
@@ -403,6 +459,27 @@
           "type": "button",
           "interaction": "click",
           "effect": "discard prompt if dirty, return to Disciplines /secretary/disciplines"
+        },
+        {
+          "id": "IC-04",
+          "name": "Code",
+          "type": "input",
+          "interaction": "type",
+          "effect": "set discipline code"
+        },
+        {
+          "id": "IC-05",
+          "name": "Name",
+          "type": "input",
+          "interaction": "type",
+          "effect": "set discipline name"
+        },
+        {
+          "id": "IC-06",
+          "name": "Credit value",
+          "type": "input",
+          "interaction": "type",
+          "effect": "set credit value"
         }
       ],
       "staticElements": [
@@ -438,6 +515,13 @@
           "type": "link",
           "interaction": "click",
           "effect": "open Offering Detail/Edit /secretary/offerings/:offeringId"
+        },
+        {
+          "id": "IC-03",
+          "name": "Pagination",
+          "type": "button",
+          "interaction": "click",
+          "effect": "show next/previous 50 offerings in place"
         }
       ],
       "staticElements": [
@@ -487,6 +571,27 @@
           "type": "link",
           "interaction": "click",
           "effect": "open Results /secretary/results"
+        },
+        {
+          "id": "IC-05",
+          "name": "Academic period",
+          "type": "input",
+          "interaction": "type",
+          "effect": "set academic period"
+        },
+        {
+          "id": "IC-06",
+          "name": "Section code",
+          "type": "input",
+          "interaction": "type",
+          "effect": "set section code"
+        },
+        {
+          "id": "IC-07",
+          "name": "Seat capacity",
+          "type": "input",
+          "interaction": "type",
+          "effect": "set seat capacity"
         }
       ],
       "staticElements": [
@@ -514,6 +619,13 @@
           "type": "link",
           "interaction": "click",
           "effect": "open Student Academic Detail/Edit /secretary/students/:studentId"
+        },
+        {
+          "id": "IC-02",
+          "name": "Pagination",
+          "type": "button",
+          "interaction": "click",
+          "effect": "show next/previous 50 students in place"
         }
       ],
       "staticElements": [
@@ -557,6 +669,20 @@
           "type": "button",
           "interaction": "click",
           "effect": "return to Student Academic Data /secretary/students"
+        },
+        {
+          "id": "IC-04",
+          "name": "Completed credits",
+          "type": "input",
+          "interaction": "type",
+          "effect": "set completed credits"
+        },
+        {
+          "id": "IC-05",
+          "name": "Grade average",
+          "type": "input",
+          "interaction": "type",
+          "effect": "set grade average"
         }
       ],
       "staticElements": [
@@ -622,6 +748,13 @@
           "type": "link",
           "interaction": "click",
           "effect": "open Audit Log /secretary/audit-log"
+        },
+        {
+          "id": "IC-07",
+          "name": "Run Decision",
+          "type": "button",
+          "interaction": "click",
+          "effect": "start the first decision run of a Closed cycle; processing state shown in place"
         }
       ],
       "staticElements": [

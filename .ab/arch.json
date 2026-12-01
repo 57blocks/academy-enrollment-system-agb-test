@@ -2,9 +2,9 @@
   "components": [
     {
       "id": "CMP-001",
-      "name": "Platform foundation (repo skeleton, process entry, health check, edit lock, shared state machines & validation)",
+      "name": "Platform foundation (repo skeleton, API process, health check, web app skeleton and style base, test infrastructure, edit lock, shared state machines)",
       "domain": "platform",
-      "foundation": "Owns the repo skeleton, Fastify bootstrap, GET /health, the global edit lock and packages/shared (state machines, validation rules + copy) that every other component imports",
+      "foundation": "Repo skeleton, process entry and health check, web app skeleton and style base, typed API client, test infrastructure and db:fresh seed, global edit lock and packages/shared that every other component imports",
       "owns": {
         "endpoints": [
           "GET /health"
@@ -27,6 +27,10 @@
         "tables": [
           "users",
           "sessions"
+        ],
+        "pages": [
+          "PAGE-001",
+          "PAGE-017"
         ]
       },
       "dependsOn": [
@@ -43,6 +47,9 @@
         ],
         "tables": [
           "audit_log_entries"
+        ],
+        "pages": [
+          "PAGE-016"
         ]
       },
       "dependsOn": [
@@ -69,6 +76,12 @@
           "disciplines",
           "discipline_prerequisites",
           "offerings"
+        ],
+        "pages": [
+          "PAGE-009",
+          "PAGE-010",
+          "PAGE-011",
+          "PAGE-012"
         ]
       },
       "dependsOn": [
@@ -91,6 +104,11 @@
         "tables": [
           "academic_profiles",
           "academic_profile_disciplines"
+        ],
+        "pages": [
+          "PAGE-006",
+          "PAGE-013",
+          "PAGE-014"
         ]
       },
       "dependsOn": [
@@ -114,12 +132,18 @@
         ],
         "tables": [
           "enrollment_cycles"
+        ],
+        "pages": [
+          "PAGE-007",
+          "PAGE-008"
         ]
       },
       "dependsOn": [
         "CMP-001",
         "CMP-002",
-        "CMP-004"
+        "CMP-004",
+        "CMP-005",
+        "CMP-003"
       ]
     },
     {
@@ -144,6 +168,13 @@
           "applications",
           "decision_runs",
           "enrollment_results"
+        ],
+        "pages": [
+          "PAGE-002",
+          "PAGE-003",
+          "PAGE-004",
+          "PAGE-005",
+          "PAGE-015"
         ]
       },
       "dependsOn": [
@@ -153,40 +184,6 @@
         "CMP-004",
         "CMP-005",
         "CMP-006"
-      ]
-    },
-    {
-      "id": "CMP-008",
-      "name": "Web app (Student + Secretary workbenches)",
-      "domain": "web",
-      "owns": {
-        "pages": [
-          "PAGE-001",
-          "PAGE-002",
-          "PAGE-003",
-          "PAGE-004",
-          "PAGE-005",
-          "PAGE-006",
-          "PAGE-007",
-          "PAGE-008",
-          "PAGE-009",
-          "PAGE-010",
-          "PAGE-011",
-          "PAGE-012",
-          "PAGE-013",
-          "PAGE-014",
-          "PAGE-015",
-          "PAGE-016",
-          "PAGE-017"
-        ]
-      },
-      "dependsOn": [
-        "CMP-002",
-        "CMP-003",
-        "CMP-004",
-        "CMP-005",
-        "CMP-006",
-        "CMP-007"
       ]
     }
   ],
@@ -275,7 +272,7 @@
     },
     {
       "id": "INV-006",
-      "rule": "Field validation rules and their user-facing error copy (PRD Validation Error Copy + Q-010..Q-013) are defined once in packages/shared/src/validation.ts and used by both the web forms and the API handlers",
+      "rule": "Field validation rules and their user-facing error copy (PRD Validation Error Copy + Q-010..Q-013) are defined once per domain in packages/shared/src/validation/<domain>.ts (zod) and used by both the web forms and the API handlers; no form or handler re-declares a rule or message",
       "owners": [
         "POST /api/disciplines",
         "POST /api/offerings",

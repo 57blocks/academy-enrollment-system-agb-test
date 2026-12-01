@@ -26,6 +26,11 @@
       "why": "Shared server-state cache with polling for decision runs (DEC-013)"
     },
     {
+      "category": "styling",
+      "choice": "Tailwind CSS v4 (default theme) with a small set of component classes in apps/web/app/app.css",
+      "why": "No design source (Q-006): the framework's default scale is a coherent, reviewable token set; component classes keep pages from inventing their own styles"
+    },
+    {
       "category": "backend",
       "choice": "Fastify 5 with @fastify/cookie, @fastify/helmet, @fastify/rate-limit",
       "why": "Schema-first REST API with the cookie, header and rate-limit plugins DEC-005/DEC-014 need (DEC-003)"

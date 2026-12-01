@@ -11,11 +11,10 @@
     {
       "id": "DEC-002",
       "title": "Frontend: React Router v7 as a client-rendered SPA built with Vite",
-      "domains": [
-        "web"
-      ],
+      "domains": [],
       "endpoints": [],
-      "tables": []
+      "tables": [],
+      "crossCuttingReason": "It is a web-app architecture choice: every domain that owns pages (auth, audit, catalog, academic, cycles, enrollment) must follow it, and it changes no endpoint or table"
     },
     {
       "id": "DEC-003",
@@ -142,17 +141,15 @@
     {
       "id": "DEC-013",
       "title": "Web server state: shared TanStack Query cache",
-      "domains": [
-        "web"
-      ],
+      "domains": [],
       "endpoints": [],
-      "tables": []
+      "tables": [],
+      "crossCuttingReason": "It is a web-app architecture choice: every domain that owns pages (auth, audit, catalog, academic, cycles, enrollment) must follow it, and it changes no endpoint or table"
     },
     {
       "id": "DEC-014",
       "title": "Browser calls the API directly on the same origin; CSRF and header hardening",
       "domains": [
-        "web",
         "auth"
       ],
       "endpoints": [],
@@ -200,11 +197,10 @@
     {
       "id": "DEC-019",
       "title": "Write feedback: wait for the server, no optimistic updates",
-      "domains": [
-        "web"
-      ],
+      "domains": [],
       "endpoints": [],
-      "tables": []
+      "tables": [],
+      "crossCuttingReason": "It is a web-app architecture choice: every domain that owns pages (auth, audit, catalog, academic, cycles, enrollment) must follow it, and it changes no endpoint or table"
     },
     {
       "id": "DEC-020",

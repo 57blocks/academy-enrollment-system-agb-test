@@ -1,0 +1,1202 @@
+{
+  "skillsExcluded": {},
+  "domains": [
+    {
+      "id": "platform",
+      "name": "Platform foundation",
+      "tasks": [
+        {
+          "id": "T-001",
+          "title": "Workspace, database container and environment template",
+          "role": "architect",
+          "description": "pnpm workspace root, shared TypeScript config, docker-compose with PostgreSQL 16 and .env.example (DEC-001, DEC-004, DEC-016). Every later task builds on this layout from .ab/platform.json.",
+          "dependsOn": [],
+          "coversRequirementIds": [
+            "DEC-001",
+            "DEC-016"
+          ],
+          "acceptanceCriteria": [
+            "Given a fresh clone, when `pnpm install` runs, then it succeeds and the workspace lists apps/web, apps/api and packages/shared",
+            "Given Docker is available, when `docker compose up -d db` runs, then PostgreSQL 16 accepts connections on the port named in .env.example",
+            ".env.example lists DATABASE_URL, PORT, APP_ORIGIN, TRUST_PROXY, SESSION_COOKIE_SECURE and DEV_SEED_PASSWORD, each with a safe non-production default and a one-line comment; no real secret is committed"
+          ],
+          "files": {
+            "creates": [
+              "package.json",
+              "pnpm-workspace.yaml",
+              "tsconfig.base.json",
+              "docker-compose.yml",
+              ".env.example"
+            ],
+            "modifies": []
+          },
+          "estLines": 120
+        },
+        {
+          "id": "T-002",
+          "title": "API process boots and answers its health check",
+          "role": "backend",
+          "description": "Fastify app factory plus a real process entry that listens; routes are auto-registered from apps/api/src/*/*.routes.ts (@fastify/autoload) so domain tasks never edit app.ts; GET /health. Start/dev scripts name the backend entry.",
+          "dependsOn": [
+            "T-001"
+          ],
+          "coversRequirementIds": [
+            "DEC-003",
+            "DEC-016"
+          ],
+          "acceptanceCriteria": [
+            "Given the db container is up, when `pnpm --filter api dev` runs, then the process listens on PORT and `GET /health` returns 200 `{ status: \"ok\" }` without authentication",
+            "Given the database is stopped, when `GET /health` is called, then it returns 503 `{ status: \"degraded\" }`",
+            "A file apps/api/src/<domain>/<name>.routes.ts is registered without editing app.ts (integration test adds a temporary route module and calls it)",
+            "Root package.json has `dev:api` and `start:api` scripts whose command text includes apps/api"
+          ],
+          "files": {
+            "creates": [
+              "apps/api/package.json",
+              "apps/api/src/server.ts",
+              "apps/api/src/app.ts",
+              "apps/api/src/platform/health.routes.ts",
+              "apps/api/src/platform/health.test.ts"
+            ],
+            "modifies": [
+              "package.json"
+            ]
+          },
+          "estLines": 200,
+          "refs": [
+            "GET /health"
+          ]
+        },
+        {
+          "id": "T-003",
+          "title": "One command runs every check (test:all)",
+          "role": "test",
+          "description": "Vitest for api/shared (unit + integration against the real db container, reading the root .env), Playwright config for e2e, and a root `test:all` running typecheck → unit/integration → e2e (platform.json testing).",
+          "dependsOn": [
+            "T-031"
+          ],
+          "coversRequirementIds": [
+            "DEC-001"
+          ],
+          "acceptanceCriteria": [
+            "Given the db container is up and a root .env exists, when `pnpm test:all` runs, then typecheck, vitest and playwright run in that order and exit 0",
+            "Vitest setup loads the root .env itself; running `pnpm test` without exporting variables does not fall back to localhost defaults",
+            "Given the database is not reachable, when tests start, then they fail once with the message “Database not reachable — run `docker compose up -d db` first.” instead of a wall of connection errors",
+            "A Playwright smoke spec opens the web app root and asserts the page loads"
+          ],
+          "files": {
+            "creates": [
+              "vitest.config.ts",
+              "apps/api/test/setup.ts",
+              "playwright.config.ts",
+              "e2e/smoke.spec.ts"
+            ],
+            "modifies": [
+              "package.json"
+            ]
+          },
+          "estLines": 180
+        },
+        {
+          "id": "T-004",
+          "title": "Shared state machines, display status and error shape",
+          "role": "architect",
+          "description": "packages/shared: transition tables for cycles, applications and decision runs with assertTransition (INV-002), effectiveStatus() deriving `decision_pending` (in state-machines.ts) (DEC-018), error codes and the `{ code, message, fieldErrors? }` shape (DEC-006); the API error handler maps thrown domain errors to that shape. Every later domain imports these — none re-implements them.",
+          "dependsOn": [
+            "T-001"
+          ],
+          "coversRequirementIds": [
+            "DEC-006",
+            "DEC-018",
+            "DEC-020"
+          ],
+          "acceptanceCriteria": [
+            "Unit tests prove every transition listed in the PRD state tables is allowed and any other (e.g. results_published → closed, canceled → submitted) throws",
+            "effectiveStatus() returns `decision_pending` for a submitted application whose cycle is closed or decision_processing, and the stored status otherwise (DEC-018)",
+            "Given a handler throws a domain error with code DUPLICATE_APPLICATION, when the API responds, then the body is exactly `{ code, message }` with the PRD copy and the status is 409; an unexpected error yields 500 without a stack trace"
+          ],
+          "files": {
+            "creates": [
+              "packages/shared/package.json",
+              "packages/shared/src/state-machines.ts",
+              "packages/shared/src/errors.ts",
+              "apps/api/src/platform/error-handler.ts",
+              "packages/shared/src/state-machines.test.ts"
+            ],
+            "modifies": [
+              "apps/api/src/app.ts"
+            ]
+          },
+          "estLines": 320
+        },
+        {
+          "id": "T-005",
+          "title": "Edit lock guard, pagination helper and request hardening",
+          "role": "backend",
+          "description": "assertNotLocked(tx) reading edit_locks (INV-005, DEC-009) and a page/pageSize parser returning `{ items, page, pageSize, total }` with pageSize capped at 50 (DEC-007). Every setup/preload write endpoint and every list endpoint uses these. Also registers @fastify/helmet, the Origin/Referer check on state-changing requests (APP_ORIGIN) and trust-proxy config (DEC-014).",
+          "dependsOn": [
+            "T-031",
+            "T-004"
+          ],
+          "coversRequirementIds": [
+            "DEC-007",
+            "DEC-009",
+            "DEC-014"
+          ],
+          "acceptanceCriteria": [
+            "Given a row in edit_locks, when assertNotLocked runs, then it throws 423 EDIT_LOCKED with message “Editing is locked while decision processing is in progress.”; with no row it passes",
+            "parsePage({ pageSize: 500 }) yields pageSize 50; page defaults to 1; a non-numeric page yields 400 with fieldErrors on page",
+            "Integration test: the guard and the protected write run in one transaction (a lock inserted mid-transaction is respected)",
+            "A POST with a foreign Origin header answers 403; every response carries X-Content-Type-Options nosniff and frame-ancestors 'none'"
+          ],
+          "files": {
+            "creates": [
+              "apps/api/src/platform/edit-lock.ts",
+              "apps/api/src/platform/pagination.ts",
+              "apps/api/src/platform/security.ts",
+              "apps/api/src/platform/edit-lock.test.ts"
+            ],
+            "modifies": [
+              "apps/api/src/app.ts"
+            ]
+          },
+          "estLines": 160
+        },
+        {
+          "id": "T-006",
+          "title": "Web app skeleton with file-based routes",
+          "role": "frontend",
+          "description": "React Router v7 SPA (Vite) with file-based routes (flatRoutes); the dev server proxies /api to the API (DEC-002, DEC-014).",
+          "dependsOn": [
+            "T-001"
+          ],
+          "coversRequirementIds": [
+            "DEC-002",
+            "DEC-014"
+          ],
+          "acceptanceCriteria": [
+            "Given `pnpm --filter web dev`, when the root URL is opened, then the app renders and `/api/*` requests are proxied to the API port",
+            "Routes are discovered from apps/web/app/routes/ (no central route list that every domain must edit): adding a file there adds a route",
+            "`pnpm --filter web build` produces static files servable behind the reverse proxy (DEC-016)"
+          ],
+          "files": {
+            "creates": [
+              "apps/web/package.json",
+              "apps/web/vite.config.ts",
+              "apps/web/react-router.config.ts",
+              "apps/web/app/root.tsx",
+              "apps/web/app/routes.ts"
+            ],
+            "modifies": []
+          },
+          "estLines": 140
+        },
+        {
+          "id": "T-007",
+          "title": "Typed API client, query cache and shared feedback components",
+          "role": "frontend",
+          "description": "Typed fetch client that parses the DEC-006 error shape, a TanStack Query client (DEC-013), and shared components: Toast and NetworkErrorBanner (Feedback.tsx, Q-036); Pagination (50 per page, page in the URL), ConfirmDialog and an unsaved-changes guard (ui.tsx, Q-025). Pages in later tasks use these instead of building their own.",
+          "dependsOn": [
+            "T-004",
+            "T-032"
+          ],
+          "coversRequirementIds": [
+            "DEC-013",
+            "DEC-019",
+            "Q-017",
+            "Q-025",
+            "Q-036"
+          ],
+          "acceptanceCriteria": [
+            "Unit test: a 409 response `{ code, message }` surfaces as an ApiError carrying code and message; a network failure surfaces as a NetworkError",
+            "Component test: NetworkErrorBanner renders `app-network-error` with “Connection problem. Check your network and try again.” and `app-network-retry-btn` that refetches",
+            "Component test: Pagination renders `app-pagination` only when total > 50 and writes `?page=N` to the URL; ConfirmDialog renders `app-discard-modal` with Discard / Keep editing"
+          ],
+          "files": {
+            "creates": [
+              "apps/web/app/api/client.ts",
+              "apps/web/app/api/query-client.ts",
+              "apps/web/app/components/Feedback.tsx",
+              "apps/web/app/components/ui.tsx",
+              "apps/web/app/components/feedback.test.tsx"
+            ],
+            "modifies": [
+              "apps/web/app/root.tsx"
+            ]
+          },
+          "estLines": 300
+        },
+        {
+          "id": "T-008",
+          "title": "db:fresh seeds fixed accounts and edge-complete data",
+          "role": "backend",
+          "description": "Root `db:fresh` resets the database, applies migrations and seeds: the PRD sample users (SEC001 Marta Silva secretary@example.edu; S001 Ana Costa, S002 Bruno Lima, S003 Clara Rocha) plus S004–S055 so student lists exceed one page; disciplines MATH101/CS201/CS301 with the PRD prerequisites; offerings and cycles in every cycle status; profiles complete and needs_secretary_review; applications submitted/canceled/enrolled/rejected; > 50 audit entries. Passwords come from DEV_SEED_PASSWORD. Also configures .abrc.json `report.login` for the Secretary account.",
+          "dependsOn": [
+            "T-031",
+            "T-004"
+          ],
+          "coversRequirementIds": [
+            "F001",
+            "Q-005"
+          ],
+          "acceptanceCriteria": [
+            "Given the db container is up, when `pnpm db:fresh` runs twice in a row, then both runs exit 0 and print one line per role: `secretary  secretary@example.edu  <DEV_SEED_PASSWORD>` and `student  ana@example.edu  <DEV_SEED_PASSWORD>`",
+            "Seed contains: period 2026 Spring cycle 1 Results Published (S001 enrolled in CS301-A, S002 rejected no_seats_rank_too_low in CS301-A, S003 rejected prerequisite_not_completed in CS301-A) and cycle 2 Open for Applications; period 2026 Summer cycle 1 Closed with applicants S001, S002 (complete) and S003 (needs_secretary_review); period 2026 Autumn cycle 1 Closed with only complete applicants; period 2026 Fall cycle 1 Draft/Setup with one offering; period 2027 Spring cycle 1 Draft/Setup with no offerings",
+            "Every data need listed in `.ab/test-plan.json` case `data` fields is present in the seed (re-checked after the test-plan stage)",
+            ".abrc.json `report.login` signs in through /sign-in with the seed Secretary credentials"
+          ],
+          "files": {
+            "creates": [
+              "apps/api/prisma/seed.ts",
+              "apps/api/prisma/seed-data.ts"
+            ],
+            "modifies": [
+              "package.json",
+              ".abrc.json"
+            ]
+          },
+          "estLines": 420
+        },
+        {
+          "id": "T-031",
+          "title": "Prisma client and initial migration with partial indexes",
+          "role": "backend",
+          "description": "Prisma client wiring and the initial migration generated from _contracts/schema.prisma, with the two partial unique indexes added as raw SQL (ux_applications_active, ux_decision_runs_processing; DEC-009, DEC-010). The health check uses this client for its DB probe.",
+          "dependsOn": [
+            "T-002"
+          ],
+          "coversRequirementIds": [
+            "DEC-004",
+            "DEC-009",
+            "DEC-010"
+          ],
+          "acceptanceCriteria": [
+            "Given an empty database, when `pnpm --filter api exec prisma migrate deploy` runs, then all 13 tables from _contracts/schema.prisma exist",
+            "Integration test querying pg_indexes finds ux_applications_active (WHERE status = 'submitted') and ux_decision_runs_processing (WHERE status = 'processing')",
+            "Inserting two submitted applications for the same student, offering and cycle fails with a unique violation; a submitted plus a canceled one succeeds",
+            "`GET /health` returns 503 when the Prisma client cannot reach the database"
+          ],
+          "files": {
+            "creates": [
+              "apps/api/src/platform/db.ts",
+              "apps/api/prisma/migrations/",
+              "apps/api/src/platform/db.test.ts"
+            ],
+            "modifies": [
+              "apps/api/src/platform/health.routes.ts",
+              "apps/api/package.json"
+            ]
+          },
+          "estLines": 160
+        },
+        {
+          "id": "T-032",
+          "title": "Style base from the design token table",
+          "role": "frontend",
+          "description": "Tailwind CSS v4 whose theme takes the values in .ab/design-tokens.json, plus the component classes every page uses: .btn-primary, .btn-secondary, .btn-danger, .field, .field-error, .card, .table, .badge (Q-006). Page tasks use these classes instead of assembling their own.",
+          "dependsOn": [
+            "T-006"
+          ],
+          "coversRequirementIds": [
+            "Q-006"
+          ],
+          "acceptanceCriteria": [
+            "app.css defines .btn-primary, .btn-secondary, .btn-danger, .field, .field-error, .card, .table and .badge using only theme values from .ab/design-tokens.json",
+            "Theme font sizes carry line heights: xs 12/16, sm 14/20, base 16/24, lg 18/28, xl 20/28, 2xl 24/32",
+            "The root layout imports app.css; a sample button rendered with .btn-primary has background #2563eb and radius 6px in the browser's computed style"
+          ],
+          "files": {
+            "creates": [
+              "apps/web/app/app.css"
+            ],
+            "modifies": [
+              "apps/web/app/root.tsx"
+            ]
+          },
+          "estLines": 160
+        }
+      ]
+    },
+    {
+      "id": "auth",
+      "name": "Authentication and app shell",
+      "tasks": [
+        {
+          "id": "T-009",
+          "title": "Users sign in with email and password",
+          "role": "fullstack",
+          "description": "Login/logout/me endpoints with argon2id verification, DB-backed opaque session cookie, per-account and per-IP login rate limiting, the requireRole preHandler used by every later route (DEC-005, DEC-014, DEC-017) and the Sign In page.",
+          "dependsOn": [
+            "T-005",
+            "T-007",
+            "T-008"
+          ],
+          "coversRequirementIds": [
+            "F001",
+            "AC-036",
+            "AC-037",
+            "Q-002",
+            "Q-032",
+            "DEC-005",
+            "DEC-014",
+            "DEC-017"
+          ],
+          "acceptanceCriteria": [
+            "Given seed Secretary `secretary@example.edu` (SEC001), when they sign in on Sign In with DEV_SEED_PASSWORD, then the browser lands on `/secretary/cycles`; given seed Student `ana@example.edu` (S001), then it lands on `/student/offerings` (AC-036)",
+            "Given a wrong password, or an account set to inactive, when Sign In is submitted, then `sign-in-error` shows “Email or password is incorrect.” and no session cookie is set (AC-037, Q-032)",
+            "Given 5 failed attempts for one email within 15 minutes, when a 6th is made, then the API answers 429 RATE_LIMITED; 20 failures from one IP within 15 minutes do the same",
+            "The session cookie is httpOnly, SameSite=Lax and Secure when SESSION_COOKIE_SECURE=true; the sessions table stores only the token's sha256; sessions expire 12 hours after login"
+          ],
+          "files": {
+            "creates": [
+              "apps/api/src/auth/auth.routes.ts",
+              "apps/api/src/auth/auth.service.ts",
+              "apps/api/src/auth/session.ts",
+              "apps/web/app/routes/sign-in.tsx",
+              "apps/api/src/auth/auth.test.ts"
+            ],
+            "modifies": []
+          },
+          "estLines": 480,
+          "refs": [
+            "POST /api/auth/login",
+            "POST /api/auth/logout",
+            "GET /api/auth/me"
+          ]
+        },
+        {
+          "id": "T-010",
+          "title": "Signed-in shell with role navigation, sign-out and no-permission page",
+          "role": "frontend",
+          "description": "Authenticated layout route: header with the role's navigation (routes from the PRD Route Inventory), user name, Sign out, collapsed menu on mobile (Q-028); redirect to Sign In when not signed in; wrong-role routes render the No Permission page; the network banner sits in the shell.",
+          "dependsOn": [
+            "T-009"
+          ],
+          "coversRequirementIds": [
+            "AC-038",
+            "AC-039",
+            "AC-070",
+            "AC-079",
+            "AC-080",
+            "Q-028"
+          ],
+          "acceptanceCriteria": [
+            "Given seed Student `ana@example.edu` (S001) signed in, when any page loads, then `app-nav` shows exactly Available Offerings, My Applications & Results, My Academic Data; given seed Secretary `secretary@example.edu` (SEC001), it shows exactly Cycle Management Dashboard, Disciplines, Offerings, Student Academic Data, Results, Audit Log (AC-079)",
+            "Given no session, when `/secretary/cycles` or `/student/offerings` is opened, then the browser is redirected to `/sign-in` (AC-038)",
+            "Given seed Student `ana@example.edu` (S001) signed in, when `/secretary/disciplines` is opened directly, then `no-permission-message` shows “You do not have permission to access this page.” and `no-permission-return-to-home-link` leads to `/student/offerings` (AC-039)",
+            "Given a signed-in user, when `app-sign-out-btn` is clicked, then the session is deleted and Sign In is shown; going back does not restore the page (AC-080)",
+            "Given the API is unreachable, when a page's data request fails, then `app-network-error` with “Connection problem. Check your network and try again.” and `app-network-retry-btn` is shown and form inputs keep their values (AC-070)"
+          ],
+          "files": {
+            "creates": [
+              "apps/web/app/routes/_app.tsx",
+              "apps/web/app/components/AppShell.tsx",
+              "apps/web/app/auth/use-session.ts",
+              "apps/web/app/routes/no-permission.tsx",
+              "apps/web/app/routes/_index.tsx"
+            ],
+            "modifies": []
+          },
+          "estLines": 360,
+          "refs": [
+            "GET /api/auth/me",
+            "POST /api/auth/logout"
+          ]
+        },
+        {
+          "id": "T-011",
+          "title": "Operator imports accounts from a seed file",
+          "role": "backend",
+          "description": "CLI `pnpm --filter api seed <file>` creating Student and Secretary accounts from a JSON file (name, email, role, id, initial password), hashing with argon2id, skipping existing emails; seed/accounts.example.json is the template and real seed files are git-ignored (DEC-005, Q-002).",
+          "dependsOn": [
+            "T-009"
+          ],
+          "coversRequirementIds": [
+            "Q-002",
+            "DEC-005"
+          ],
+          "acceptanceCriteria": [
+            "Given seed/accounts.example.json, when `pnpm --filter api seed seed/accounts.example.json` runs, then each account can sign in with its initial password and the command prints `created N, skipped M` without printing passwords",
+            "Running the same file twice creates nothing the second time (`created 0`)",
+            "A file entry with an invalid role or duplicate email in the same file is rejected with the line number and nothing from that file is written",
+            "`seed/accounts.json` is listed in .gitignore"
+          ],
+          "files": {
+            "creates": [
+              "apps/api/src/auth/seed-accounts.ts",
+              "seed/accounts.example.json",
+              "apps/api/src/auth/seed-accounts.test.ts"
+            ],
+            "modifies": [
+              "apps/api/package.json",
+              ".gitignore"
+            ]
+          },
+          "estLines": 200
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "name": "Audit log",
+      "tasks": [
+        {
+          "id": "T-012",
+          "title": "Secretary views the audit log of result-affecting changes",
+          "role": "fullstack",
+          "description": "recordAudit(tx, …) used inside every result-affecting write (INV-003, DEC-011), GET /api/audit-log (Secretary only, newest first, 50 per page) and the Audit Log page. No export (Q-016).",
+          "dependsOn": [
+            "T-010"
+          ],
+          "coversRequirementIds": [
+            "F010",
+            "AC-033",
+            "AC-034",
+            "AC-035",
+            "AC-062",
+            "AC-077",
+            "Q-016",
+            "Q-031"
+          ],
+          "acceptanceCriteria": [
+            "Given the seed audit entries, when seed Secretary `secretary@example.edu` (SEC001) opens Audit Log, then `audit-log-row` items show timestamp, actor name, action, object type, object id and summary, newest first, 50 per page (AC-033)",
+            "Given seed Student `ana@example.edu` (S001) signed in, when `/secretary/audit-log` is opened or GET /api/audit-log is called, then the No Permission page is shown / the API answers 403 (AC-034)",
+            "Given an empty audit table, when the Secretary opens Audit Log, then `audit-log-empty` reads “No changes recorded.” (AC-077)",
+            "The Audit Log page has no export action (AC-062); recordAudit stores before/after values and is only callable with a transaction client (unit test)"
+          ],
+          "files": {
+            "creates": [
+              "apps/api/src/audit/audit.service.ts",
+              "apps/api/src/audit/audit.routes.ts",
+              "apps/web/app/routes/_app.secretary.audit-log.tsx",
+              "apps/web/app/api/audit.ts",
+              "apps/api/src/audit/audit.test.ts"
+            ],
+            "modifies": []
+          },
+          "estLines": 360,
+          "refs": [
+            "GET /api/audit-log"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "catalog",
+      "name": "Disciplines and offerings",
+      "tasks": [
+        {
+          "id": "T-013",
+          "title": "Secretary saves a discipline with prerequisites",
+          "role": "fullstack",
+          "description": "POST/GET/PATCH /api/disciplines endpoints with shared validation (packages/shared/src/validation/catalog.ts, INV-006), case-insensitive unique code, no self-prerequisite, prerequisites_changed audit, edit lock guard; Discipline Detail/Edit page with discard guard.",
+          "dependsOn": [
+            "T-012"
+          ],
+          "coversRequirementIds": [
+            "F002",
+            "AC-001",
+            "AC-002",
+            "AC-003",
+            "AC-043",
+            "AC-044",
+            "AC-045",
+            "AC-068",
+            "Q-012",
+            "Q-025"
+          ],
+          "acceptanceCriteria": [
+            "Given seed Secretary `secretary@example.edu` (SEC001) on `/secretary/disciplines/new`, when code CS401, name Distributed Systems, credit value 4 and prerequisite CS301 are saved, then `app-toast` shows “Discipline saved.” and reopening shows CS301 as prerequisite (AC-001)",
+            "Given a blank code, when saving, then `discipline-detail-edit-error` shows “Enter a discipline code.” and nothing is stored; credit value 0 shows “Credit value must be a whole number of 1 or more.” (AC-002, AC-043)",
+            "Given seed discipline CS201, when another discipline is saved with code `cs201`, then it is refused with “A discipline with this code already exists.”; adding a discipline to its own prerequisites shows “A discipline cannot be its own prerequisite.” (AC-044, AC-045)",
+            "Given seed Student `ana@example.edu` (S001) signed in, when `/secretary/disciplines/new` is opened, then the No Permission page is shown and POST /api/disciplines answers 403 (AC-003)",
+            "Given unsaved edits, when Cancel is clicked, then `app-discard-modal` asks “Discard unsaved changes?”; `app-discard-confirm-btn` returns to the Disciplines list without saving (AC-068)",
+            "Changing a discipline's prerequisites writes one prerequisites_changed audit entry with before/after lists in the same transaction"
+          ],
+          "files": {
+            "creates": [
+              "apps/api/src/catalog/disciplines.routes.ts",
+              "apps/api/src/catalog/disciplines.service.ts",
+              "packages/shared/src/validation/catalog.ts",
+              "apps/web/app/routes/_app.secretary.disciplines.$disciplineId.tsx",
+              "apps/web/app/api/catalog.ts",
+              "apps/api/src/catalog/disciplines.test.ts"
+            ],
+            "modifies": []
+          },
+          "estLines": 520,
+          "refs": [
+            "POST /api/disciplines",
+            "GET /api/disciplines/:disciplineId",
+            "PATCH /api/disciplines/:disciplineId"
+          ]
+        },
+        {
+          "id": "T-014",
+          "title": "Secretary browses the discipline list",
+          "role": "fullstack",
+          "description": "GET /api/disciplines (paginated) and the Disciplines list page with empty state.",
+          "dependsOn": [
+            "T-013"
+          ],
+          "coversRequirementIds": [
+            "F002",
+            "AC-004"
+          ],
+          "acceptanceCriteria": [
+            "Given the seed, when seed Secretary `secretary@example.edu` (SEC001) opens `/secretary/disciplines`, then `disciplines-row` items show code, name, credit value and prerequisite count (MATH101 0, CS201 1, CS301 1)",
+            "Given no disciplines, when the page opens, then `disciplines-empty` prompts creation of the first discipline with a link to `/secretary/disciplines/new` (AC-004)",
+            "Clicking a row opens `/secretary/disciplines/:disciplineId`; `disciplines-create-discipline-btn` opens `/secretary/disciplines/new`"
+          ],
+          "files": {
+            "creates": [
+              "apps/web/app/routes/_app.secretary.disciplines._index.tsx"
+            ],
+            "modifies": [
+              "apps/api/src/catalog/disciplines.routes.ts",
+              "apps/api/src/catalog/disciplines.service.ts",
+              "apps/web/app/api/catalog.ts"
+            ]
+          },
+          "estLines": 180,
+          "refs": [
+            "GET /api/disciplines"
+          ]
+        },
+        {
+          "id": "T-015",
+          "title": "Secretary saves an offering with seat capacity",
+          "role": "fullstack",
+          "description": "POST/GET/PATCH /api/offerings with shared validation, unique (discipline, period, section), seat_capacity_changed audit, edit lock guard; Offering Detail/Edit page.",
+          "dependsOn": [
+            "T-013"
+          ],
+          "coversRequirementIds": [
+            "F003",
+            "AC-005",
+            "AC-040",
+            "AC-046",
+            "AC-063",
+            "Q-010",
+            "Q-013"
+          ],
+          "acceptanceCriteria": [
+            "Given seed Secretary `secretary@example.edu` (SEC001) on `/secretary/offerings/new`, when discipline CS201, period 2026 Fall, section `B`, capacity 30 are saved, then `app-toast` shows “Offering saved.” (AC-005)",
+            "Given seat capacity 0, when saving, then `offering-detail-edit-error` shows “Seat capacity must be a whole number of 1 or more.”; capacity 1 saves (AC-040); a blank section shows “Enter the section code.”",
+            "Given the seed offering CS201 / 2026 Spring / A, when a duplicate is saved, then it is refused with “An offering with this discipline, period, and section already exists.” (AC-046)",
+            "Given an offering with capacity 2, when the Secretary changes it to 3, then Audit Log's newest entry shows action seat capacity changed, the Secretary, the offering and “2 → 3” (AC-063)"
+          ],
+          "files": {
+            "creates": [
+              "apps/api/src/catalog/offerings.routes.ts",
+              "apps/api/src/catalog/offerings.service.ts",
+              "apps/web/app/routes/_app.secretary.offerings.$offeringId.tsx",
+              "apps/api/src/catalog/offerings.test.ts"
+            ],
+            "modifies": [
+              "packages/shared/src/validation/catalog.ts",
+              "apps/web/app/api/catalog.ts"
+            ]
+          },
+          "estLines": 440,
+          "refs": [
+            "POST /api/offerings",
+            "GET /api/offerings/:offeringId",
+            "PATCH /api/offerings/:offeringId"
+          ]
+        },
+        {
+          "id": "T-016",
+          "title": "Secretary browses the offering list",
+          "role": "fullstack",
+          "description": "GET /api/offerings (paginated, optional period filter param used by other pages) and the Offerings list page.",
+          "dependsOn": [
+            "T-015"
+          ],
+          "coversRequirementIds": [
+            "F003"
+          ],
+          "acceptanceCriteria": [
+            "Given the seed, when seed Secretary `secretary@example.edu` (SEC001) opens `/secretary/offerings`, then `offerings-row` items show discipline code and name, academic period, section and seat capacity",
+            "Given no offerings, when the page opens, then `offerings-empty` prompts creating an offering with a link to `/secretary/offerings/new`",
+            "Clicking a row opens `/secretary/offerings/:offeringId`; GET /api/offerings?academicPeriod=2026%20Spring returns only that period's offerings"
+          ],
+          "files": {
+            "creates": [
+              "apps/web/app/routes/_app.secretary.offerings._index.tsx"
+            ],
+            "modifies": [
+              "apps/api/src/catalog/offerings.routes.ts",
+              "apps/api/src/catalog/offerings.service.ts"
+            ]
+          },
+          "estLines": 160,
+          "refs": [
+            "GET /api/offerings"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "academic",
+      "name": "Student academic data",
+      "tasks": [
+        {
+          "id": "T-017",
+          "title": "Secretary maintains a student's academic profile",
+          "role": "fullstack",
+          "description": "GET /api/students/:studentId and PUT /api/students/:studentId/academic-profile: review status computed (complete only when credits, grade average and completed disciplines are given — completed disciplines may be an empty list only when explicitly confirmed by saving the form), completed_credits_changed / grade_average_changed audit, edit lock guard, validation in packages/shared/src/validation/academic.ts; Student Academic Detail/Edit page.",
+          "dependsOn": [
+            "T-013"
+          ],
+          "coversRequirementIds": [
+            "F004",
+            "AC-008",
+            "AC-009",
+            "AC-011",
+            "AC-041",
+            "AC-042",
+            "Q-011"
+          ],
+          "acceptanceCriteria": [
+            "Given seed Student `clara@example.edu` (S003) (needs review), when seed Secretary `secretary@example.edu` (SEC001) saves completed credits 60, grade average 7.8 and completed discipline MATH101, then `student-academic-detail-edit-review-status` shows Complete and `app-toast` shows “Student academic data saved.” (AC-008)",
+            "Given completed credits cleared and saved, then the review status shows Needs review and the cycle readiness for a cycle where that student applied reports them unresolved (AC-009)",
+            "Completed credits −1 or 10.5 shows “Completed credits must be a whole number of 0 or more.”; grade average 10.01 or −0.1 shows “Grade average must be between 0 and 10.”; 0 and 10 save (AC-041, AC-042)",
+            "Given seed Student `ana@example.edu` (S001) signed in, when PUT /api/students/S001/academic-profile is called, then it answers 403 and nothing changes (AC-011)",
+            "Changing credits from 90 to 95 writes a completed_credits_changed audit entry with before 90 / after 95"
+          ],
+          "files": {
+            "creates": [
+              "apps/api/src/academic/academic.routes.ts",
+              "apps/api/src/academic/academic.service.ts",
+              "packages/shared/src/validation/academic.ts",
+              "apps/web/app/routes/_app.secretary.students.$studentId.tsx",
+              "apps/web/app/api/academic.ts",
+              "apps/api/src/academic/academic.test.ts"
+            ],
+            "modifies": []
+          },
+          "estLines": 460,
+          "refs": [
+            "GET /api/students/:studentId",
+            "PUT /api/students/:studentId/academic-profile"
+          ]
+        },
+        {
+          "id": "T-018",
+          "title": "Secretary browses student academic data",
+          "role": "fullstack",
+          "description": "GET /api/students (paginated, 50 per page) and the Student Academic Data list page with review status badges.",
+          "dependsOn": [
+            "T-017"
+          ],
+          "coversRequirementIds": [
+            "F004",
+            "AC-074",
+            "Q-017"
+          ],
+          "acceptanceCriteria": [
+            "Given the seed's 55 students, when seed Secretary `secretary@example.edu` (SEC001) opens `/secretary/students`, then 50 `students-row` items show student id, name, completed credits, grade average and review status, and `app-pagination` shows page 2 with 5 rows (AC-074)",
+            "S003 shows review status “Needs review”; S001 shows “Complete”",
+            "Clicking a row opens `/secretary/students/:studentId`; with no students `students-empty` prompts to preload student data"
+          ],
+          "files": {
+            "creates": [
+              "apps/web/app/routes/_app.secretary.students._index.tsx"
+            ],
+            "modifies": [
+              "apps/api/src/academic/academic.routes.ts",
+              "apps/api/src/academic/academic.service.ts",
+              "apps/web/app/api/academic.ts"
+            ]
+          },
+          "estLines": 180,
+          "refs": [
+            "GET /api/students"
+          ]
+        },
+        {
+          "id": "T-019",
+          "title": "Student views their own academic data",
+          "role": "fullstack",
+          "description": "GET /api/me/academic-profile (own record only, INV-007) and the read-only My Academic Data page.",
+          "dependsOn": [
+            "T-017"
+          ],
+          "coversRequirementIds": [
+            "F004",
+            "AC-010",
+            "AC-066",
+            "Q-021"
+          ],
+          "acceptanceCriteria": [
+            "Given seed Student `ana@example.edu` (S001), when `/student/academic-data` opens, then it shows 110 completed credits, grade average 8.4 and completed disciplines MATH101, CS201 and has no edit controls (AC-010, AC-066)",
+            "Given seed Student `clara@example.edu` (S003), then `academic-data-review-status` shows “Needs Secretary review.” (AC-066)",
+            "The endpoint takes no student id and returns only the signed-in student's profile; a Secretary calling it gets 403"
+          ],
+          "files": {
+            "creates": [
+              "apps/web/app/routes/_app.student.academic-data.tsx"
+            ],
+            "modifies": [
+              "apps/api/src/academic/academic.routes.ts",
+              "apps/api/src/academic/academic.service.ts",
+              "apps/web/app/api/academic.ts"
+            ]
+          },
+          "estLines": 140,
+          "refs": [
+            "GET /api/me/academic-profile"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cycles",
+      "name": "Enrollment cycles",
+      "tasks": [
+        {
+          "id": "T-020",
+          "title": "Secretary creates and edits a cycle in Draft/Setup",
+          "role": "fullstack",
+          "description": "POST/GET/PATCH /api/cycles with validation (cycle number 1–3, end after start, unique number per period — Q-004), edits only in Draft/Setup (Q-030), edit lock guard; Cycle Detail page form.",
+          "dependsOn": [
+            "T-015",
+            "T-017"
+          ],
+          "coversRequirementIds": [
+            "F003",
+            "AC-006",
+            "AC-007",
+            "AC-052",
+            "AC-069",
+            "AC-078",
+            "Q-004",
+            "Q-026",
+            "Q-030"
+          ],
+          "acceptanceCriteria": [
+            "Given seed Secretary `secretary@example.edu` (SEC001) on `/secretary/cycles/new`, when cycle number 4 is saved, then `cycle-detail-error` shows “Cycle number must be 1, 2, or 3.” (AC-006); an end before start shows “Application end must be after application start.” (AC-007)",
+            "Given seed period 2026 Spring already has cycle 1, when another cycle 1 for 2026 Spring is saved, then it is refused with “This cycle number is already used for this academic period.” (AC-052)",
+            "Given a valid cycle 1 for 2028 Spring, when saved, then `app-toast` shows “Cycle saved.”; saving an offering shows “Offering saved.” and saving student data shows “Student academic data saved.” (AC-078)",
+            "Given the seed cycle 2 of 2026 Spring (Open), when its Cycle Detail opens, then number, period and dates are read-only and PATCH /api/cycles/:cycleId answers 409 (AC-069)"
+          ],
+          "files": {
+            "creates": [
+              "apps/api/src/cycles/cycles.routes.ts",
+              "apps/api/src/cycles/cycles.service.ts",
+              "packages/shared/src/validation/cycles.ts",
+              "apps/web/app/routes/_app.secretary.cycles.$cycleId.tsx",
+              "apps/web/app/api/cycles.ts",
+              "apps/api/src/cycles/cycles.test.ts"
+            ],
+            "modifies": []
+          },
+          "estLines": 460,
+          "refs": [
+            "POST /api/cycles",
+            "GET /api/cycles/:cycleId",
+            "PATCH /api/cycles/:cycleId"
+          ]
+        },
+        {
+          "id": "T-021",
+          "title": "Secretary sees all cycles on the dashboard",
+          "role": "fullstack",
+          "description": "GET /api/cycles (paginated) and the Cycle Management Dashboard with statuses and empty state.",
+          "dependsOn": [
+            "T-020"
+          ],
+          "coversRequirementIds": [
+            "F003",
+            "AC-076"
+          ],
+          "acceptanceCriteria": [
+            "Given the seed, when seed Secretary `secretary@example.edu` (SEC001) opens `/secretary/cycles`, then `cycles-row` items show period, cycle number, application window and status (Draft/Setup, Open, Closed, Processing, Published)",
+            "Given no cycles, when the dashboard opens, then `cycles-empty` reads “No cycles yet. Create a cycle to start enrollment setup.” with `cycles-create-cycle-btn` (AC-076)",
+            "Clicking a row opens `/secretary/cycles/:cycleId`"
+          ],
+          "files": {
+            "creates": [
+              "apps/web/app/routes/_app.secretary.cycles._index.tsx"
+            ],
+            "modifies": [
+              "apps/api/src/cycles/cycles.routes.ts",
+              "apps/api/src/cycles/cycles.service.ts",
+              "apps/web/app/api/cycles.ts"
+            ]
+          },
+          "estLines": 180,
+          "refs": [
+            "GET /api/cycles"
+          ]
+        },
+        {
+          "id": "T-022",
+          "title": "Secretary opens and closes a cycle manually",
+          "role": "fullstack",
+          "description": "PATCH /api/cycles/:cycleId/status with preconditions (≥1 offering in period, previous cycle published — Q-029) via assertTransition; Open/Close buttons on Cycle Detail. Also confirms no delete actions exist on any Secretary setup page (Q-014).",
+          "dependsOn": [
+            "T-020",
+            "T-016",
+            "T-018"
+          ],
+          "coversRequirementIds": [
+            "F003",
+            "AC-047",
+            "AC-048",
+            "AC-049",
+            "AC-067",
+            "Q-003",
+            "Q-014",
+            "Q-029"
+          ],
+          "acceptanceCriteria": [
+            "Given seed period 2026 Fall cycle 1 (Draft, one offering), when seed Secretary `secretary@example.edu` (SEC001) clicks `cycle-detail-open-applications-btn`, then `cycle-detail-status` shows Open for Applications and the dashboard row shows “Open” (AC-047)",
+            "Given seed period 2027 Spring cycle 1 (no offerings), when Open is clicked, then it stays Draft/Setup and `cycle-detail-error` shows “Add at least one offering for this period before opening the cycle.” (AC-048)",
+            "Given a Draft cycle 2 for a period whose cycle 1 is not published, when Open is clicked, then it stays Draft and shows “The previous cycle must publish results before this cycle can open.” (AC-049)",
+            "Given an Open cycle, when `cycle-detail-close-applications-btn` is clicked, then the status becomes Closed",
+            "Discipline, offering, cycle and student academic pages show no delete action (AC-067)"
+          ],
+          "files": {
+            "creates": [],
+            "modifies": [
+              "apps/api/src/cycles/cycles.routes.ts",
+              "apps/api/src/cycles/cycles.service.ts",
+              "apps/web/app/routes/_app.secretary.cycles.$cycleId.tsx",
+              "apps/web/app/api/cycles.ts"
+            ]
+          },
+          "estLines": 260,
+          "refs": [
+            "PATCH /api/cycles/:cycleId/status"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "enrollment",
+      "name": "Applications, decision and results",
+      "tasks": [
+        {
+          "id": "T-023",
+          "title": "Student browses offerings with seats available",
+          "role": "fullstack",
+          "description": "availableSeats() (INV-004: capacity minus enrolled in earlier published cycles of the period, floored at 0 — Q-004, Q-033), GET /api/student/offerings for the open cycle, Available Offerings page without seat or rank numbers (Q-015).",
+          "dependsOn": [
+            "T-022"
+          ],
+          "coversRequirementIds": [
+            "F005",
+            "AC-015",
+            "AC-054",
+            "AC-064",
+            "AC-073",
+            "Q-015",
+            "Q-022",
+            "Q-033"
+          ],
+          "acceptanceCriteria": [
+            "Given seed 2026 Spring cycle 2 Open and CS301-A (capacity 1) filled by S001 in cycle 1, when seed Student `bruno@example.edu` (S002) opens `/student/offerings`, then CS301-A is not listed and CS201-A is (AC-054)",
+            "Given no open cycle, when a student opens the page, then `available-offerings-empty` reads “No offerings are currently open for applications.” (AC-015)",
+            "No student page shows remaining seats or rank position (AC-064)",
+            "Given seed Secretary `secretary@example.edu` (SEC001) lowers CS201-A's capacity below the seats enrolled in published cycle 1, when saved, then the save succeeds, published results are unchanged, and availableSeats for cycle 2 is 0 (AC-073); unit tests cover availableSeats for 0, partial and over-enrolled cases"
+          ],
+          "files": {
+            "creates": [
+              "apps/api/src/enrollment/seats.ts",
+              "apps/api/src/enrollment/offerings-browse.routes.ts",
+              "apps/web/app/routes/_app.student.offerings._index.tsx",
+              "apps/web/app/api/enrollment.ts",
+              "apps/api/src/enrollment/seats.test.ts"
+            ],
+            "modifies": []
+          },
+          "estLines": 340,
+          "refs": [
+            "GET /api/student/offerings"
+          ]
+        },
+        {
+          "id": "T-024",
+          "title": "Student applies to an offering",
+          "role": "fullstack",
+          "description": "GET /api/student/offerings/:offeringId, POST /api/student/applications (cycle Open only; one active application per offering via ux_applications_active; not when already enrolled by an earlier cycle — Q-009), application_submitted audit; Offering Detail and Application Confirmation/Status pages.",
+          "dependsOn": [
+            "T-023"
+          ],
+          "coversRequirementIds": [
+            "F005",
+            "AC-012",
+            "AC-013",
+            "AC-014",
+            "AC-051",
+            "AC-055",
+            "Q-009"
+          ],
+          "acceptanceCriteria": [
+            "Given seed Student `bruno@example.edu` (S002) and open cycle 2, when Apply is clicked on CS201-A, then the Application Confirmation/Status page shows status Submitted and the server timestamp (AC-012)",
+            "Given that active application, when Apply is clicked again (or POST repeated), then no second application exists and `offering-detail-error` shows “You already have an active application for this offering.” (AC-013)",
+            "Given a Closed cycle, or a Draft cycle whose dates include today, when a student applies via the API, then it answers 409 with “Applications are not open for this cycle.”; an Open cycle past its application_end_at still accepts (AC-014, AC-051)",
+            "Given seed Student `ana@example.edu` (S001) enrolled in CS301-A by cycle 1, when she applies to CS301-A in cycle 2, then it is refused with “You are already enrolled in this offering.” (AC-055)"
+          ],
+          "files": {
+            "creates": [
+              "apps/api/src/enrollment/applications.routes.ts",
+              "apps/api/src/enrollment/applications.service.ts",
+              "apps/web/app/routes/_app.student.offerings.$offeringId.tsx",
+              "apps/web/app/routes/_app.student.applications.$applicationId.tsx",
+              "apps/api/src/enrollment/applications.test.ts"
+            ],
+            "modifies": [
+              "apps/web/app/api/enrollment.ts"
+            ]
+          },
+          "estLines": 480,
+          "refs": [
+            "GET /api/student/offerings/:offeringId",
+            "POST /api/student/applications",
+            "GET /api/student/applications/:applicationId"
+          ]
+        },
+        {
+          "id": "T-025",
+          "title": "Student tracks applications across cycles",
+          "role": "fullstack",
+          "description": "GET /api/student/applications (own only, newest first, paginated, derived decision_pending) and the My Applications & Results page.",
+          "dependsOn": [
+            "T-024"
+          ],
+          "coversRequirementIds": [
+            "F009",
+            "AC-050",
+            "AC-065",
+            "AC-075",
+            "Q-020"
+          ],
+          "acceptanceCriteria": [
+            "Given seed Student `bruno@example.edu` (S002) with a canceled application and a submitted one, when `/student/applications` opens, then both `applications-row` items are listed newest first, the canceled one with status Canceled (AC-065)",
+            "Given a student with no applications, then `applications-empty` shows “You have not applied to any offerings yet.” with a link opening `/student/applications` → Available Offerings (AC-075)",
+            "Given seed Secretary `secretary@example.edu` (SEC001) closes 2026 Spring cycle 2, when seed Student `bruno@example.edu` (S002) reloads My Applications & Results, then the submitted application shows “Pending decision” (AC-050)"
+          ],
+          "files": {
+            "creates": [
+              "apps/web/app/routes/_app.student.applications._index.tsx"
+            ],
+            "modifies": [
+              "apps/api/src/enrollment/applications.routes.ts",
+              "apps/api/src/enrollment/applications.service.ts",
+              "apps/web/app/api/enrollment.ts"
+            ]
+          },
+          "estLines": 200,
+          "refs": [
+            "GET /api/student/applications"
+          ]
+        },
+        {
+          "id": "T-026",
+          "title": "Student cancels an application and reapplies",
+          "role": "fullstack",
+          "description": "POST /api/student/applications/:applicationId/cancellation (Open cycle only, idempotent, application_canceled audit) and the Cancel button on the status page; reapply creates a new record with a new timestamp.",
+          "dependsOn": [
+            "T-025"
+          ],
+          "coversRequirementIds": [
+            "F006",
+            "AC-016",
+            "AC-017",
+            "AC-018",
+            "AC-019",
+            "AC-072"
+          ],
+          "acceptanceCriteria": [
+            "Given seed Student `bruno@example.edu` (S002)'s submitted application in an Open cycle, when `application-confirmation-status-cancel-application-btn` is clicked, then the status shows Canceled, `app-toast` shows “Application canceled.” and an application_canceled audit entry exists (AC-016, AC-072)",
+            "Given that canceled application, when he applies to the same offering again, then a new application exists with a later timestamp and the old one stays Canceled (AC-017)",
+            "Given a Closed cycle, when cancel is attempted, then `application-confirmation-status-error` shows “Applications are not open for this cycle.” (AC-018)",
+            "Given an already canceled application, when cancel is posted again, then it answers 200 with the same record and canceledAt unchanged; no audit entry is added (AC-019)"
+          ],
+          "files": {
+            "creates": [],
+            "modifies": [
+              "apps/api/src/enrollment/applications.routes.ts",
+              "apps/api/src/enrollment/applications.service.ts",
+              "apps/web/app/routes/_app.student.applications.$applicationId.tsx",
+              "apps/web/app/api/enrollment.ts"
+            ]
+          },
+          "estLines": 220,
+          "refs": [
+            "POST /api/student/applications/:applicationId/cancellation"
+          ]
+        },
+        {
+          "id": "T-027",
+          "title": "Decision engine ranks and allocates per offering",
+          "role": "backend",
+          "description": "Pure allocate() in apps/api/src/enrollment/decision-engine.ts (INV-001): eligibility = all direct prerequisites completed (Q-012); rank by completed credits desc, grade average desc, submittedAt asc, student id asc; first availableSeats enrolled, rest no_seats_rank_too_low; ineligible prerequisite_not_completed with no rank. No other code re-implements any part of it.",
+          "dependsOn": [
+            "T-004",
+            "T-023"
+          ],
+          "coversRequirementIds": [
+            "F007",
+            "AC-022",
+            "AC-023",
+            "AC-061",
+            "CON-001"
+          ],
+          "acceptanceCriteria": [
+            "Unit: two eligible applicants for one seat — the one with more completed credits is enrolled (AC-022); equal credits and grade — earlier submittedAt wins; equal timestamp too — lower student id wins (AC-023)",
+            "Unit: an applicant missing one direct prerequisite is rejected with prerequisite_not_completed and rankPosition null even with the highest credits (AC-061)",
+            "Performance test: 5,000 applications over 100 offerings and 1,000 students (Q-005 scale) allocate in under 5 seconds of engine time on the CI runner, leaving the 5-minute run budget (CON-001) for I/O; measured as the median of 3 runs, single-threaded, run alone",
+            "Property test: no offering ever has more enrolled than availableSeats and every applicant gets exactly one result"
+          ],
+          "files": {
+            "creates": [
+              "apps/api/src/enrollment/decision-engine.ts",
+              "apps/api/src/enrollment/decision-engine.test.ts"
+            ],
+            "modifies": []
+          },
+          "estLines": 300
+        },
+        {
+          "id": "T-028",
+          "title": "Secretary runs the decision and sees it processing",
+          "role": "fullstack",
+          "description": "POST /api/cycles/:cycleId/decision-runs (202; blocked on unresolved applicant data — Q-001/Q-007; one processing run), async in-process job with edit lock, 10-minute watchdog and failure handling (DEC-008, DEC-009, Q-018), GET /api/decision-runs/:runId, GET /api/cycles/:cycleId/decision-readiness; Run Decision button and processing/failure states on Cycle Detail; unresolved indicator on the dashboard.",
+          "dependsOn": [
+            "T-027",
+            "T-021",
+            "T-022",
+            "T-024"
+          ],
+          "coversRequirementIds": [
+            "F007",
+            "F008",
+            "AC-020",
+            "AC-021",
+            "AC-024",
+            "AC-056",
+            "AC-058",
+            "AC-059",
+            "CON-002",
+            "Q-001",
+            "Q-007",
+            "Q-008",
+            "Q-018",
+            "Q-019"
+          ],
+          "acceptanceCriteria": [
+            "Given seed 2026 Autumn cycle 1 (Closed, all complete), when seed Secretary `secretary@example.edu` (SEC001) clicks `cycle-detail-run-decision-btn`, then `cycle-detail-processing` appears, and when the run completes the cycle is Closed again and Results shows “Ready to publish” (AC-020)",
+            "Given seed 2026 Summer cycle 1 (S003 unresolved), when Run Decision is clicked, then no run starts and `cycle-detail-error` shows “Resolve all student academic data before running the decision.”; the dashboard row shows `cycles-unresolved-indicator` (AC-021, AC-056)",
+            "Given a student without any application in the cycle has needs_secretary_review data, the run still starts; an applicant with no academic profile blocks it (AC-056)",
+            "Given a run processing, when Run Decision is posted again, then it answers 409 “Decision processing is already in progress.” (AC-024); while processing, discipline/offering/cycle/profile edit pages show `app-edit-lock-banner` “Editing is locked while decision processing is in progress.” and writes answer 423 (AC-059)",
+            "Given the engine throws, or a run is still processing 10 minutes after start (watchdog every minute and at startup), then the run is Failed, `cycle-detail-run-failed` shows “Decision run failed. No results were changed. Run the decision again.”, the cycle is Closed, the lock is released and earlier unpublished results remain (AC-058, CON-002); integration test fakes the clock instead of waiting"
+          ],
+          "files": {
+            "creates": [
+              "apps/api/src/enrollment/decision.routes.ts",
+              "apps/api/src/enrollment/decision.service.ts",
+              "apps/api/src/enrollment/decision.test.ts"
+            ],
+            "modifies": [
+              "apps/web/app/routes/_app.secretary.cycles.$cycleId.tsx",
+              "apps/web/app/routes/_app.secretary.cycles._index.tsx",
+              "apps/web/app/api/enrollment.ts"
+            ]
+          },
+          "estLines": 560,
+          "refs": [
+            "POST /api/cycles/:cycleId/decision-runs",
+            "GET /api/decision-runs/:runId",
+            "GET /api/cycles/:cycleId/decision-readiness"
+          ]
+        },
+        {
+          "id": "T-029",
+          "title": "Secretary reviews results and publishes them",
+          "role": "fullstack",
+          "description": "GET /api/cycles/:cycleId/results (latest completed run per offering, ranks, reasons, remaining seats), rerun before publication, POST /api/cycles/:cycleId/publication with confirmation (Q-024), results_published / decision_rerun audit; Results page.",
+          "dependsOn": [
+            "T-028"
+          ],
+          "coversRequirementIds": [
+            "F008",
+            "F009",
+            "AC-025",
+            "AC-026",
+            "AC-027",
+            "AC-053",
+            "AC-057",
+            "AC-060",
+            "AC-071",
+            "Q-024",
+            "Q-027"
+          ],
+          "acceptanceCriteria": [
+            "Given 2026 Autumn cycle 1 with a completed run, when seed Secretary `secretary@example.edu` (SEC001) opens Results for it, then `results-offering` blocks list enrolled applicants with rank, rejected applicants with reason, and remaining seats; students still see “Pending decision” (AC-057)",
+            "Given a completed run, when `results-publish-results-btn` is clicked, then the confirmation “Publish results for this cycle? Published results are final and cannot be changed.” appears; Cancel leaves it unpublished; Publish sets the cycle to Results Published and shows “Results published and locked.” (AC-060, AC-025)",
+            "Given a published cycle, when Rerun or Publish is attempted, then `results-error` shows “Results are already published and locked.” and nothing changes (AC-026)",
+            "Given a completed unpublished run, when the Secretary corrects a seat capacity and reruns, then after completion only the new run's results are shown and the old run is Overwritten (AC-027)",
+            "Given CS201-A capacity 2 with 2 enrolled in published cycle 1, when cycle 2 is decided, then no one is enrolled in CS201-A and its applicants are rejected no_seats_rank_too_low (AC-053)",
+            "Result rows offer no Cancel action for the Secretary (AC-071)"
+          ],
+          "files": {
+            "creates": [
+              "apps/api/src/enrollment/results.routes.ts",
+              "apps/api/src/enrollment/results.service.ts",
+              "apps/web/app/routes/_app.secretary.results.tsx",
+              "apps/api/src/enrollment/results.test.ts"
+            ],
+            "modifies": [
+              "apps/web/app/api/enrollment.ts"
+            ]
+          },
+          "estLines": 520,
+          "refs": [
+            "GET /api/cycles/:cycleId/results",
+            "POST /api/cycles/:cycleId/publication"
+          ]
+        },
+        {
+          "id": "T-030",
+          "title": "Student sees final result and reason",
+          "role": "fullstack",
+          "description": "Application status page and list show Enrolled / Rejected with reason copy after publication; other students' applications are not reachable (INV-007); rejected students may apply in the next cycle.",
+          "dependsOn": [
+            "T-029",
+            "T-026"
+          ],
+          "coversRequirementIds": [
+            "F009",
+            "AC-028",
+            "AC-029",
+            "AC-030",
+            "AC-031",
+            "AC-032"
+          ],
+          "acceptanceCriteria": [
+            "Given seed 2026 Spring cycle 1 published, when seed Student `ana@example.edu` (S001) opens My Applications & Results, then her CS301-A application shows Enrolled (AC-029)",
+            "Given seed Student `clara@example.edu` (S003)'s CS301-A result, when she opens it, then `application-confirmation-status-reason` shows the prerequisite-not-completed reason; seed Student `bruno@example.edu` (S002)'s shows the no seats / rank too low reason (AC-030, AC-031)",
+            "Given seed Student `bruno@example.edu` (S002) rejected in cycle 1, when cycle 2 is open, then he is not carried over and can apply to CS301-A again manually (AC-032)",
+            "Given seed Student `bruno@example.edu` (S002), when he opens `/student/applications/<Ana's application id>` or calls its API, then he gets the No Permission page / 404 (AC-028)"
+          ],
+          "files": {
+            "creates": [],
+            "modifies": [
+              "apps/api/src/enrollment/applications.service.ts",
+              "apps/web/app/routes/_app.student.applications.$applicationId.tsx",
+              "apps/web/app/routes/_app.student.applications._index.tsx"
+            ]
+          },
+          "estLines": 200,
+          "refs": [
+            "GET /api/student/applications/:applicationId"
+          ]
+        }
+      ]
+    }
+  ]
+}
