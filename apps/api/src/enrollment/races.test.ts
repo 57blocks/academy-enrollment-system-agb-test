@@ -76,7 +76,7 @@ describe("concurrency (each round builds fresh data and fires both requests at o
         sec.post(`/api/cycles/${s.cycle.id}/publication`),
         sec.post(`/api/cycles/${s.cycle.id}/decision-runs`),
       ]);
-      const published = [200, 201].includes(publication.status);
+      const published = publication.status === 200;
       const rerunStarted = rerun.status === 202;
       expect(Number(published) + Number(rerunStarted), `round ${i}: publication ${publication.status} / rerun ${rerun.status}`).toBe(1);
       if (published) expect(rerun.status).toBe(409);

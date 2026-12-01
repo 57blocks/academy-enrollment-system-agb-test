@@ -1,4 +1,4 @@
-import { ANA, BRUNO, CLARA, expect, json, listAll, page1, signIn, stubApi, test } from "./fixtures";
+import { ANA, BRUNO, CLARA, expect, listAll, signIn, stubApi, test } from "./fixtures";
 
 // The specs in this file run in order and share Bruno's applications in the seed's Open cycle (2026 Spring cycle 2).
 test.describe.configure({ mode: "serial" });
@@ -84,8 +84,8 @@ test.describe("student application flow", () => {
     await expect(rows.filter({ hasText: "Canceled" }).first()).toBeVisible();
     await expect(rows.filter({ hasText: /Submitted|Pending decision/ }).first()).toBeVisible();
 
-    // a student with no applications: the API answers an empty page (the session stays real)
-    await page.route((url) => url.pathname === "/api/student/applications", (route) => json(route, page1([])));
+    // a student with no applications at all (seed S004): the real API answers an empty list
+    await signIn(page, "s004@example.edu");
     await page.goto("/student/applications");
     const empty = page.getByTestId("applications-empty");
     await expect(empty).toContainText("You have not applied to any offerings yet.");

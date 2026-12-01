@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
+import { ApiError } from "../api/client";
 import { COPY } from "../copy";
 import { landingFor } from "../auth/use-session";
 import type { Role } from "../api/services";
@@ -98,11 +99,34 @@ export function NoPermission({ role }: { role?: Role }) {
   );
 }
 
+/** The loading / error / empty anchors of UI_CONTRACT.md, per page. */
+const STATE_IDS: Record<string, { loading: string; error: string; empty?: string }> = {
+  "academic-data": { loading: "academic-data-loading", error: "academic-data-error", empty: "academic-data-empty" },
+  "application-confirmation-status": { loading: "application-confirmation-status-loading", error: "application-confirmation-status-error", empty: "application-confirmation-status-empty" },
+  "applications": { loading: "applications-loading", error: "applications-error" },
+  "audit-log": { loading: "audit-log-loading", error: "audit-log-error" },
+  "available-offerings": { loading: "available-offerings-loading", error: "available-offerings-error" },
+  "cycle-detail": { loading: "cycle-detail-loading", error: "cycle-detail-error", empty: "cycle-detail-empty" },
+  "cycles": { loading: "cycles-loading", error: "cycles-error" },
+  "discipline-detail-edit": { loading: "discipline-detail-edit-loading", error: "discipline-detail-edit-error", empty: "discipline-detail-edit-empty" },
+  "disciplines": { loading: "disciplines-loading", error: "disciplines-error" },
+  "offering-detail-edit": { loading: "offering-detail-edit-loading", error: "offering-detail-edit-error", empty: "offering-detail-edit-empty" },
+  "offering-detail": { loading: "offering-detail-loading", error: "offering-detail-error" },
+  "offerings": { loading: "offerings-loading", error: "offerings-error" },
+  "results": { loading: "results-loading", error: "results-error" },
+  "student-academic-detail-edit": { loading: "student-academic-detail-edit-loading", error: "student-academic-detail-edit-error", empty: "student-academic-detail-edit-empty" },
+  "students": { loading: "students-loading", error: "students-error" },
+};
+
 export function PageState(props: { loading: boolean; error: unknown; testPrefix: string; children: ReactNode }) {
-  if (props.loading) return <p data-testid={`${props.testPrefix}-loading`} className="text-muted">Loading…</p>;
+  const ids = STATE_IDS[props.testPrefix];
+  if (props.loading) return <p data-testid={ids.loading} className="text-muted">Loading…</p>;
+  if (props.error instanceof ApiError && props.error.status === 404 && ids.empty) {
+    return <p data-testid={ids.empty} className="card">Nothing found here.</p>;
+  }
   if (props.error) {
     return (
-      <p data-testid={`${props.testPrefix}-error`} role="alert" className="field-error">
+      <p data-testid={ids.error} role="alert" className="field-error">
         {props.error instanceof Error ? props.error.message : "Something went wrong. Try again."}
       </p>
     );

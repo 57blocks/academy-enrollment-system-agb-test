@@ -1,7 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../platform/db";
 import { pageOf, parsePage } from "../platform/pagination";
-import { secretaryOnly } from "../auth/session";
+import { requireRole } from "../auth/session";
+
+const secretaryOnly = [requireRole("secretary")]; // session + Secretary role on every route here (DEC-017)
 
 export default async function auditRoutes(app: FastifyInstance) {
   app.get("/api/audit-log", { onRequest: secretaryOnly }, async (req) => {

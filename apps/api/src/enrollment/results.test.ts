@@ -32,7 +32,7 @@ describe("results, publication and rerun", () => {
     const s = await makeClosedScenario();
     await runAndWait(s.cycle.id);
     const published = await sec.post(`/api/cycles/${s.cycle.id}/publication`);
-    expect([200, 201]).toContain(published.status);
+    expect(published.status).toBe(200);
     expect(published.body).toMatchObject({ cycleId: s.cycle.id, status: "results_published" });
     const before = await snapshot(s.cycle.id);
     expect(before.cycle).toBe("results_published");

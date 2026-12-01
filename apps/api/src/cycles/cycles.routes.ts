@@ -1,6 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { param } from "../platform/params";
-import { secretaryOnly } from "../auth/session";
+import { requireRole } from "../auth/session";
+
+const secretaryOnly = [requireRole("secretary")]; // session + Secretary role on every route here (DEC-017)
 import { changeCycleStatus, createCycle, getCycle, listCycles, updateCycle } from "./cycles.service";
 
 export default async function cycleRoutes(app: FastifyInstance) {

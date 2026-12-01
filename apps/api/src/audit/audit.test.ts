@@ -34,15 +34,14 @@ describe("audit log API", () => {
     expect(new Date(page2.body.items[0].timestamp).getTime()).toBeLessThanOrEqual(times[times.length - 1]);
   });
 
-  it("a huge or past-the-end ?page= never gives a 500: 200 with no items, or 400", async () => {
-    for (const page of ["99999999999", "999999"]) {
-      const res = await sec.get(`/api/audit-log?page=${page}`);
-      expect([200, 400]).toContain(res.status);
-      if (res.status === 200) {
-        expect(res.body.items).toEqual([]);
-        expect(res.body.total).toBeGreaterThan(0);
-      }
-    }
+  it("a past-the-end ?page= answers 200 with no items; a page number too large for an offset answers 400 (never 500)", async () => {
+    const past = await sec.get("/api/audit-log?page=999999");
+    expect(past.status).toBe(200);
+    expect(past.body.items).toEqual([]);
+    expect(past.body.total).toBeGreaterThan(0);
+    const huge = await sec.get("/api/audit-log?page=99999999999999999");
+    expect(huge.status).toBe(400);
+    expect(huge.body.fieldErrors[0].field).toBe("page");
   });
 
   it("AT-057 GET /api/audit-log as a Student → 403; with no session → 401", async () => {
