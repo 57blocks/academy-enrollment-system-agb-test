@@ -1,0 +1,4 @@
+[
+{"id":"SEC900","name":"Example Secretary","email":"example.secretary@example.edu","role":"secretary","password":"change-me-on-first-use"},
+{"id":"S900E","name":"Example Student","email":"example.student@example.edu","role":"student","password":"change-me-on-first-use"}
+]

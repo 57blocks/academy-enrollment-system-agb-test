@@ -1,0 +1,38 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router";
+import { api } from "../api/services";
+import { PageState, Pagination, usePageParam } from "../components/ui";
+
+export default function Students() {
+  const page = usePageParam();
+  const q = useQuery({ queryKey: ["secretary", "students", page], queryFn: ({ signal }) => api.academic.students(page, signal) });
+  const items = q.data?.items ?? [];
+  return (
+    <div className="flex flex-col gap-4">
+      <h1>Student Academic Data</h1>
+      <PageState loading={q.isPending} error={q.error} testPrefix="students">
+        {items.length === 0 ? (
+          <p data-testid="students-empty" className="card">No students yet. Preload student academic data to get started.</p>
+        ) : (
+          <>
+            <table className="table card">
+              <thead><tr><th>Student ID</th><th>Name</th><th>Completed credits</th><th>Grade average</th><th>Review status</th></tr></thead>
+              <tbody>
+                {items.map((s) => (
+                  <tr key={s.studentId} data-testid="students-row">
+                    <td><Link data-testid="students-student-row-link" to={`/secretary/students/${s.studentId}`} className="text-primary">{s.studentId}</Link></td>
+                    <td>{s.name}</td>
+                    <td>{s.completedCredits ?? "—"}</td>
+                    <td>{s.gradeAverage ?? "—"}</td>
+                    <td><span className="badge">{s.reviewStatus === "complete" ? "Complete" : "Needs review"}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <Pagination total={q.data?.total ?? 0} testId="students-pagination-btn" />
+          </>
+        )}
+      </PageState>
+    </div>
+  );
+}

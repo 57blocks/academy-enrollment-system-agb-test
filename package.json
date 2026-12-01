@@ -1,0 +1,27 @@
+{
+  "name": "university-course-enrollment",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.15.1",
+  "scripts": {
+    "dev": "pnpm --parallel --filter api --filter web dev",
+    "dev:api": "pnpm --dir apps/api dev",
+    "start:api": "pnpm --dir apps/api start",
+    "dev:web": "pnpm --dir apps/web dev",
+    "build": "pnpm --filter shared typecheck && pnpm --filter web build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:all": "pnpm typecheck && pnpm test && pnpm test:e2e",
+    "db:fresh": "pnpm --filter api db:fresh",
+    "db:volume": "pnpm --filter api db:volume",
+    "db:migrate": "pnpm --filter api exec prisma migrate dev"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.50.0",
+    "@types/node": "^22.10.0",
+    "fast-check": "^3.23.0",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.8"
+  }
+}

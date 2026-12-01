@@ -11,3 +11,15 @@
 .ab/mutation.json
 .ab/reports/
 .ab/bin/
+
+# local env, build output, test output
+.env
+node_modules/
+dist/
+build/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+seed/accounts.json
+.react-router/

@@ -42,5 +42,14 @@
     "data": [
       "prisma"
     ]
+  },
+  "report": {
+    "login": {
+      "path": "/api/auth/login",
+      "body": {
+        "email": "secretary@example.edu",
+        "password": "dev-password-1"
+      }
+    }
   }
 }

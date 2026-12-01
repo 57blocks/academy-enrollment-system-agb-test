@@ -1,0 +1,141 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { api } from "../api/services";
+import { ApiError } from "../api/client";
+import { COPY } from "../copy";
+import { useToast } from "../components/Feedback";
+import { CYCLE_LABEL_LONG, DiscardDialog, EditLockBanner, PageState, fromLocalInput, toLocalInput } from "../components/ui";
+import { useEditLocked } from "../hooks";
+
+export default function CycleDetail() {
+  const { cycleId = "new" } = useParams();
+  const isNew = cycleId === "new";
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const locked = useEditLocked();
+  const detail = useQuery({ queryKey: ["secretary", "cycle", cycleId], queryFn: ({ signal }) => api.cycles.get(cycleId, signal), enabled: !isNew });
+  const status = detail.data?.status;
+  const results = useQuery({
+    queryKey: ["secretary", "cycle-results", cycleId],
+    queryFn: ({ signal }) => api.enrollment.results(cycleId, signal),
+    enabled: !isNew && !!status && status !== "draft_setup" && status !== "open_for_applications",
+    refetchInterval: (q) => (q.state.data?.latestRun?.status === "processing" ? 2000 : false),
+  });
+
+  const [number, setNumber] = useState("");
+  const [period, setPeriod] = useState("");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [decisionDate, setDecisionDate] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+
+  useEffect(() => {
+    const c = detail.data;
+    if (!c) return;
+    setNumber(String(c.cycleNumber));
+    setPeriod(c.academicPeriod);
+    setStart(toLocalInput(c.applicationStartAt));
+    setEnd(toLocalInput(c.applicationEndAt));
+    setDecisionDate(toLocalInput(c.decisionActionDate));
+    setDirty(false);
+  }, [detail.data]);
+
+  const showError = (e: unknown) => {
+    if (e instanceof ApiError) setErrors(e.fieldErrors.length ? [...new Set(e.fieldErrors.map((f) => f.message))] : [e.message]);
+  };
+  const refresh = () => qc.invalidateQueries({ queryKey: ["secretary"] });
+
+  const save = useMutation({
+    mutationFn: () => {
+      const body = {
+        cycleNumber: number.trim() === "" ? undefined : Number(number),
+        academicPeriod: period,
+        applicationStartAt: start ? fromLocalInput(start) : undefined,
+        applicationEndAt: end ? fromLocalInput(end) : undefined,
+        decisionActionDate: decisionDate ? fromLocalInput(decisionDate) : null,
+      };
+      return isNew ? api.cycles.create(body) : api.cycles.update(cycleId, body);
+    },
+    onSuccess: async (saved) => {
+      setDirty(false);
+      await refresh();
+      toast("Cycle saved.");
+      if (isNew) navigate(`/secretary/cycles/${saved.id}`);
+    },
+    onError: showError,
+  });
+  const setStatus = useMutation({
+    mutationFn: (next: "open_for_applications" | "closed") => api.cycles.setStatus(cycleId, next),
+    onSuccess: async () => (setErrors([]), refresh()),
+    onError: showError,
+  });
+  const run = useMutation({
+    mutationFn: () => api.enrollment.runDecision(cycleId),
+    onSuccess: async () => {
+      await refresh();
+      navigate(`/secretary/results?cycleId=${cycleId}`);
+    },
+    onError: showError,
+  });
+
+  const edit = <T,>(set: (v: T) => void) => (v: T) => (setDirty(true), setErrors([]), set(v));
+  const readOnly = locked || (!isNew && status !== "draft_setup");
+  const latestRun = results.data?.latestRun;
+
+  return (
+    <div className="flex max-w-2xl flex-col gap-4">
+      <Link data-testid="cycle-detail-back-link" to="/secretary/cycles" className="text-primary">← Back to Cycle Management Dashboard</Link>
+      <h1>{isNew ? "Create Cycle" : "Cycle Detail"}</h1>
+      {locked && <EditLockBanner />}
+      <PageState loading={!isNew && detail.isPending} error={detail.error} testPrefix="cycle-detail">
+        {!isNew && status && (
+          <p>Status: <span data-testid="cycle-detail-status" className="badge">{CYCLE_LABEL_LONG[status]}</span></p>
+        )}
+        {status === "decision_processing" && <p data-testid="cycle-detail-processing" role="status" className="card">Decision Processing… edits are locked.</p>}
+        {status === "closed" && latestRun?.status === "failed" && (
+          <p data-testid="cycle-detail-run-failed" role="alert" className="field-error">{COPY.runFailed}</p>
+        )}
+        <form className="card flex flex-col gap-4" noValidate onSubmit={(e) => (e.preventDefault(), save.mutate())}>
+          <label className="flex flex-col gap-1">Cycle number
+            <input data-testid="cycle-detail-cycle-number-input" className="field" inputMode="numeric" value={number} disabled={readOnly} onChange={(e) => edit(setNumber)(e.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1">Academic period
+            <input data-testid="cycle-detail-academic-period-input" className="field" value={period} disabled={readOnly} onChange={(e) => edit(setPeriod)(e.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1">Application start
+            <input data-testid="cycle-detail-application-start-input" type="datetime-local" className="field" value={start} disabled={readOnly} onChange={(e) => edit(setStart)(e.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1">Application end
+            <input data-testid="cycle-detail-application-end-input" type="datetime-local" className="field" value={end} disabled={readOnly} onChange={(e) => edit(setEnd)(e.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1">Decision action date (optional)
+            <input data-testid="cycle-detail-decision-action-date-input" type="datetime-local" className="field" value={decisionDate} disabled={readOnly} onChange={(e) => edit(setDecisionDate)(e.target.value)} />
+          </label>
+          {errors.length > 0 && <div data-testid="cycle-detail-error" role="alert" className="field-error">{errors.map((m) => <p key={m}>{m}</p>)}</div>}
+          <div className="flex flex-wrap gap-3">
+            {(isNew || status === "draft_setup") && (
+              <button type="submit" data-testid="cycle-detail-save-btn" className="btn-primary" disabled={locked || save.isPending}>{save.isPending ? "Saving…" : "Save"}</button>
+            )}
+            {status === "draft_setup" && (
+              <button type="button" data-testid="cycle-detail-open-applications-btn" className="btn-secondary" disabled={locked || setStatus.isPending} onClick={() => setStatus.mutate("open_for_applications")}>Open applications</button>
+            )}
+            {status === "open_for_applications" && (
+              <button type="button" data-testid="cycle-detail-close-applications-btn" className="btn-secondary" disabled={setStatus.isPending} onClick={() => setStatus.mutate("closed")}>Close applications</button>
+            )}
+            {status === "closed" && (
+              <button type="button" data-testid="cycle-detail-run-decision-btn" className="btn-primary" disabled={run.isPending} onClick={() => run.mutate()}>Run Decision</button>
+            )}
+            {(status === "closed" || status === "decision_processing" || status === "results_published") && (
+              <Link data-testid="cycle-detail-view-results-link" to={`/secretary/results?cycleId=${cycleId}`} className="btn-secondary">View results</Link>
+            )}
+          </div>
+        </form>
+      </PageState>
+      {confirmDiscard && <DiscardDialog onKeep={() => setConfirmDiscard(false)} onDiscard={() => navigate("/secretary/cycles")} />}
+    </div>
+  );
+}

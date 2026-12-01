@@ -1,0 +1,21 @@
+# Local PostgreSQL 16 for development, tests (<name>_test), e2e (<name>_e2e) and agb runs (<name>_agb).
+# The API and the web build run on the host (pnpm dev); see README for the deployment topology (DEC-016).
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: enrollment_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  dbdata:

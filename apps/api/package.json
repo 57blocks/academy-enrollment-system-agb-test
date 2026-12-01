@@ -1,0 +1,27 @@
+{
+  "name": "api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "seed": "tsx src/auth/seed-accounts.ts",
+    "db:fresh": "tsx prisma/seed.ts",
+    "db:volume": "tsx prisma/volume.ts",
+    "postinstall": "prisma generate --schema prisma/schema.prisma"
+  },
+  "dependencies": {
+    "@enrollment/shared": "workspace:*",
+    "@fastify/cookie": "^11.0.1",
+    "@fastify/helmet": "^13.0.0",
+    "@prisma/client": "^6.2.0",
+    "argon2": "^0.41.1",
+    "fastify": "^5.2.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "prisma": "^6.2.0",
+    "tsx": "^4.19.0"
+  }
+}

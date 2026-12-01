@@ -1,0 +1,42 @@
+import { z } from "zod";
+import { text, uuid } from "./helpers";
+
+export const MSG = {
+  code: "Enter a discipline code.",
+  name: "Enter a discipline name.",
+  credit: "Credit value must be a whole number of 1 or more.",
+  seat: "Seat capacity must be a whole number of 1 or more.",
+  section: "Enter the section code.",
+  period: "Enter the academic period.",
+  discipline: "Select a discipline.",
+};
+
+const wholeAtLeast1 = (message: string) => z.number({ required_error: message, invalid_type_error: message }).int(message).min(1, message).max(100000, message);
+
+const prerequisiteIds = z.array(uuid("Select valid prerequisites."), { invalid_type_error: "Select valid prerequisites.", required_error: "Select valid prerequisites." }).max(200);
+
+export const disciplineCreateSchema = z.object({
+  code: text(MSG.code, 20),
+  name: text(MSG.name, 200),
+  creditValue: wholeAtLeast1(MSG.credit),
+  prerequisiteIds,
+});
+export const disciplineUpdateSchema = z.object({
+  code: text(MSG.code, 20).optional(),
+  name: text(MSG.name, 200).optional(),
+  creditValue: wholeAtLeast1(MSG.credit).optional(),
+  prerequisiteIds: prerequisiteIds.optional(),
+});
+
+export const offeringCreateSchema = z.object({
+  disciplineId: uuid(MSG.discipline),
+  academicPeriod: text(MSG.period, 50),
+  sectionCode: text(MSG.section, 20),
+  seatCapacity: wholeAtLeast1(MSG.seat),
+});
+export const offeringUpdateSchema = z.object({
+  disciplineId: uuid(MSG.discipline).optional(),
+  academicPeriod: text(MSG.period, 50).optional(),
+  sectionCode: text(MSG.section, 20).optional(),
+  seatCapacity: wholeAtLeast1(MSG.seat).optional(),
+});

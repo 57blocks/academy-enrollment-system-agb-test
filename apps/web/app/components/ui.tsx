@@ -1,0 +1,129 @@
+import { useEffect, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router";
+import { COPY } from "../copy";
+import { landingFor } from "../auth/use-session";
+import type { Role } from "../api/services";
+
+export const PAGE_SIZE = 50;
+
+export function usePageParam(): number {
+  const [params] = useSearchParams();
+  const n = Number(params.get("page") ?? 1);
+  return Number.isInteger(n) && n >= 1 ? n : 1;
+}
+
+/** 50 rows per page, page number in the URL (?page=N); renders nothing unless there is more than one page. */
+export function Pagination({ total, testId }: { total: number; testId: string }) {
+  const [params, setParams] = useSearchParams();
+  const page = usePageParam();
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (total <= PAGE_SIZE) return null;
+  const go = (n: number) => {
+    const next = new URLSearchParams(params);
+    next.set("page", String(n));
+    setParams(next);
+  };
+  return (
+    <nav data-testid="app-pagination" aria-label="Pagination" className="mt-4 flex items-center gap-3">
+      <button type="button" data-testid={testId} className="btn-secondary" disabled={page <= 1} onClick={() => go(page - 1)}>
+        Previous
+      </button>
+      <span>Page {page} of {pages}</span>
+      <button type="button" data-testid={testId} className="btn-secondary" disabled={page >= pages} onClick={() => go(page + 1)}>
+        Next
+      </button>
+    </nav>
+  );
+}
+
+export function ConfirmDialog(props: {
+  testId: string;
+  message: string;
+  confirmLabel: string;
+  cancelLabel: string;
+  confirmTestId?: string;
+  danger?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && props.onCancel();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/30">
+      <div role="dialog" aria-modal="true" data-testid={props.testId} className="card w-full max-w-md">
+        <p className="mb-6">{props.message}</p>
+        <div className="flex justify-end gap-3">
+          <button type="button" className="btn-secondary" onClick={props.onCancel}>{props.cancelLabel}</button>
+          <button type="button" data-testid={props.confirmTestId} className={props.danger ? "btn-danger" : "btn-primary"} onClick={props.onConfirm}>
+            {props.confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** "Discard unsaved changes?" before leaving an edit form with changes (Q-025). */
+export function DiscardDialog({ onDiscard, onKeep }: { onDiscard: () => void; onKeep: () => void }) {
+  return (
+    <ConfirmDialog testId="app-discard-modal" message="Discard unsaved changes?" confirmLabel="Discard" cancelLabel="Keep editing" confirmTestId="app-discard-confirm-btn" onConfirm={onDiscard} onCancel={onKeep} />
+  );
+}
+
+export function EditLockBanner() {
+  return (
+    <div data-testid="app-edit-lock-banner" role="alert" className="mb-4 rounded-md border border-warning bg-surface px-4 py-3 text-warning">
+      {COPY.editLocked}
+    </div>
+  );
+}
+
+export function NoPermission({ role }: { role?: Role }) {
+  return (
+    <div className="card mx-auto mt-8 max-w-lg text-center">
+      <h1 data-testid="no-permission-message" className="mb-4 text-lg">{COPY.noPermission}</h1>
+      <Link data-testid="no-permission-return-to-home-link" className="btn-primary" to={role ? landingFor(role) : "/"}>
+        Return to home
+      </Link>
+    </div>
+  );
+}
+
+export function PageState(props: { loading: boolean; error: unknown; testPrefix: string; children: ReactNode }) {
+  if (props.loading) return <p data-testid={`${props.testPrefix}-loading`} className="text-muted">Loading…</p>;
+  if (props.error) {
+    return (
+      <p data-testid={`${props.testPrefix}-error`} role="alert" className="field-error">
+        {props.error instanceof Error ? props.error.message : "Something went wrong. Try again."}
+      </p>
+    );
+  }
+  return <>{props.children}</>;
+}
+
+export const dateTime = (iso: string) => new Date(iso).toLocaleString();
+export function toLocalInput(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+export const fromLocalInput = (value: string): string => new Date(value).toISOString();
+
+export const CYCLE_LABEL: Record<string, string> = {
+  draft_setup: "Draft/Setup", open_for_applications: "Open", closed: "Closed", decision_processing: "Processing", results_published: "Published",
+};
+export const CYCLE_LABEL_LONG: Record<string, string> = {
+  draft_setup: "Draft/Setup", open_for_applications: "Open for Applications", closed: "Closed", decision_processing: "Decision Processing", results_published: "Results Published",
+};
+export const APP_LABEL: Record<string, string> = {
+  submitted: "Submitted", canceled: "Canceled", decision_pending: "Pending decision", enrolled: "Enrolled", rejected: "Rejected",
+};
+export const REASON_LABEL: Record<string, string> = {
+  enrolled: "You were allocated a seat.",
+  prerequisite_not_completed: "Prerequisites not completed.",
+  no_seats_rank_too_low: "No seats left: other applicants ranked higher.",
+};

@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+/* Theme = .ab/design-tokens.json */
+@theme {
+  --color-text: #111827;
+  --color-muted: #6b7280;
+  --color-border: #e5e7eb;
+  --color-surface: #ffffff;
+  --color-background: #f9fafb;
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-danger: #dc2626;
+  --color-success: #16a34a;
+  --color-warning: #d97706;
+
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-6: 24px;
+  --spacing-8: 32px;
+
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+}
+
+@layer base {
+  body {
+    background: var(--color-background);
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
+  h1 { font-size: var(--text-2xl); line-height: var(--text-2xl--line-height); font-weight: 600; }
+  h2 { font-size: var(--text-lg); line-height: var(--text-lg--line-height); font-weight: 600; }
+}
+
+@layer components {
+  .btn-primary, .btn-secondary, .btn-danger {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--spacing-2);
+    padding: var(--spacing-2) var(--spacing-4); border-radius: var(--radius-md);
+    font-size: var(--text-sm); font-weight: 500; cursor: pointer; border: 1px solid transparent;
+  }
+  .btn-primary { background: var(--color-primary); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--color-primary-hover); }
+  .btn-secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border); }
+  .btn-secondary:hover:not(:disabled) { background: var(--color-background); }
+  .btn-danger { background: var(--color-danger); color: #fff; }
+  .btn-primary:disabled, .btn-secondary:disabled, .btn-danger:disabled { opacity: 0.5; cursor: not-allowed; }
+  .field {
+    display: block; width: 100%; padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-md);
+    border: 1px solid var(--color-border); background: var(--color-surface); font-size: var(--text-sm);
+  }
+  .field:disabled { background: var(--color-background); color: var(--color-muted); }
+  .field-error { color: var(--color-danger); font-size: var(--text-sm); }
+  .card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--spacing-4); box-shadow: var(--shadow-sm); }
+  .table { width: 100%; border-collapse: collapse; text-align: left; }
+  .table th { color: var(--color-muted); font-weight: 500; font-size: var(--text-xs); padding: var(--spacing-2) var(--spacing-3); border-bottom: 1px solid var(--color-border); }
+  .table td { padding: var(--spacing-3); border-bottom: 1px solid var(--color-border); }
+  .badge { display: inline-block; padding: 0 var(--spacing-2); border-radius: var(--radius-sm); font-size: var(--text-xs); line-height: var(--text-xs--line-height); background: var(--color-background); border: 1px solid var(--color-border); }
+}
