@@ -12,6 +12,7 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:load": "vitest run --config apps/api/tests/load/vitest.config.ts",
     "test:all": "pnpm typecheck && pnpm test && pnpm test:e2e",
     "db:fresh": "pnpm --filter api db:fresh",
     "db:volume": "pnpm --filter api db:volume",
