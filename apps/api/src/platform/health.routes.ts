@@ -3,7 +3,7 @@ import { PrismaClient } from "@prisma/client";
 import { prisma } from "./db";
 
 export default async function healthRoutes(app: FastifyInstance) {
-  const opts = (app as any).appOptions as { databaseUrl?: string };
+  const opts = app.appOptions;
   const db = opts?.databaseUrl ? new PrismaClient({ datasources: { db: { url: opts.databaseUrl } } }) : prisma;
   if (db !== prisma) app.addHook("onClose", async () => db.$disconnect());
 
