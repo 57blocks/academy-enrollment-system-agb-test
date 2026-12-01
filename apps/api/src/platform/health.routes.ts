@@ -8,11 +8,17 @@ export default async function healthRoutes(app: FastifyInstance) {
   if (db !== prisma) app.addHook("onClose", async () => db.$disconnect());
 
   app.get("/health", async (_req, reply) => {
+    let timer: NodeJS.Timeout | undefined;
     try {
-      await Promise.race([db.$queryRaw`SELECT 1`, new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 3000))]);
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("timeout")), 3000);
+      });
+      await Promise.race([db.$queryRaw`SELECT 1`, timeout]);
       return { status: "ok" };
     } catch {
       return reply.status(503).send({ status: "degraded" });
+    } finally {
+      clearTimeout(timer);
     }
   });
 }

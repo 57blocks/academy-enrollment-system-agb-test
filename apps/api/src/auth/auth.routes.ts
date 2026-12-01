@@ -10,25 +10,30 @@ const loginSchema = z.object({
   password: z.string().min(1).max(200),
 });
 
+let dummy: Promise<string> | undefined;
+const dummyHash = () => (dummy ??= argon2.hash("not-a-real-password", { type: argon2.argon2id }));
+
 export default async function authRoutes(app: FastifyInstance) {
   app.post("/api/auth/login", async (req, reply) => {
     const body = parseBody(loginSchema, req.body);
     const email = body.email.trim().toLowerCase();
     if (app.loginLimiter.isBlocked(email, req.ip)) throw new AppError(429, "RATE_LIMITED", "Too many sign-in attempts. Try again later.");
 
+    // The attempt counts from now (before any await); a successful sign-in takes it back.
+    const release = app.loginLimiter.reserve(email, req.ip);
     const user = await prisma.user.findUnique({ where: { email } });
+    const active = !!user && user.accountStatus === "active";
     let ok = false;
-    if (user && user.accountStatus === "active") {
-      try {
-        ok = await argon2.verify(user.passwordHash, body.password);
-      } catch {
-        ok = false;
-      }
+    try {
+      // Unknown and inactive accounts verify against a dummy hash so every failure costs the same time.
+      ok = await argon2.verify(active ? user.passwordHash : await dummyHash(), body.password);
+    } catch {
+      ok = false;
     }
-    if (!ok || !user) {
-      app.loginLimiter.recordFailure(email, req.ip);
-      throw new AppError(401, "INVALID_CREDENTIALS", COPY.signInFailed);
-    }
+    if (!ok || !active || !user) throw new AppError(401, "INVALID_CREDENTIALS", COPY.signInFailed);
+    release();
+    // Expired sessions are dead weight: drop them as logins come in.
+    await prisma.session.deleteMany({ where: { expiresAt: { lte: new Date() } } });
     const { token } = await createSession(user.id);
     setSessionCookie(reply, token);
     return { user: { id: user.id, name: user.name, email: user.email, role: user.role } };

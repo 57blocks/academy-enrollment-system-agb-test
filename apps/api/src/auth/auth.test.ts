@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import argon2 from "argon2";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { Client, prisma, seedPassword, secretary, startApp, stopApps, uid } from "../../test/helpers";
 
@@ -82,6 +82,43 @@ describe("sign-in", () => {
     now += 15 * 60_000 + 1000;
     const recovered = await ipClient.post("/api/auth/login", { email: `ip-${uid()}-22@example.edu`, password: "nope" });
     expect(recovered.status).toBe(401);
+  });
+
+  it("concurrent wrong-password attempts for one email: only 5 are verified, the rest → 429 (the attempt counts before the password check)", async () => {
+    const limited = await startApp();
+    const email = `race-${uid()}@example.edu`;
+    const client = new Client(limited, undefined, "10.203.0.1");
+    const results = await Promise.all(Array.from({ length: 12 }, () => client.post("/api/auth/login", { email, password: "nope" })));
+    expect(results.filter((r) => r.status === 401)).toHaveLength(5);
+    expect(results.filter((r) => r.status === 429)).toHaveLength(7);
+  });
+
+  it("a successful sign-in does not count against the limit", async () => {
+    const limited = await startApp();
+    const user = await makeLoginUser("active");
+    const client = new Client(limited, undefined, "10.203.0.2");
+    for (let i = 0; i < 8; i++) expect((await client.post("/api/auth/login", { email: user.email, password: seedPassword() })).status).toBe(200);
+  });
+
+  it("an unknown or inactive account still pays for a password verification (no timing tell)", async () => {
+    const verify = vi.spyOn(argon2, "verify");
+    try {
+      await new Client(app).post("/api/auth/login", { email: `nobody-${uid()}@example.edu`, password: "x" });
+      expect(verify).toHaveBeenCalledTimes(1);
+      const inactive = await makeLoginUser("inactive");
+      const res = await new Client(app).post("/api/auth/login", { email: inactive.email, password: seedPassword() });
+      expect(res.status).toBe(401);
+      expect(verify).toHaveBeenCalledTimes(2);
+    } finally {
+      verify.mockRestore();
+    }
+  });
+
+  it("signing in removes expired session rows", async () => {
+    const user = await makeLoginUser("active");
+    const stale = await prisma.session.create({ data: { tokenHash: `stale-${uid()}`, userId: user.id, expiresAt: new Date(Date.now() - 60_000) } });
+    expect((await new Client(app).post("/api/auth/login", { email: user.email, password: seedPassword() })).status).toBe(200);
+    expect(await prisma.session.findUnique({ where: { id: stale.id } })).toBeNull();
   });
 
   it("AT-088 login sets cookie `session` httpOnly, SameSite=Lax (Secure when SESSION_COOKIE_SECURE=true); the sessions table stores only the sha256 of the token; a session older than 12 h → 401", async () => {

@@ -3,8 +3,9 @@ import { Link, useSearchParams } from "react-router";
 import { COPY } from "../copy";
 import { landingFor } from "../auth/use-session";
 import type { Role } from "../api/services";
+import { PAGE_SIZE, clampPage, pageCount } from "../pagination";
 
-export const PAGE_SIZE = 50;
+export { PAGE_SIZE };
 
 export function usePageParam(): number {
   const [params] = useSearchParams();
@@ -16,13 +17,18 @@ export function usePageParam(): number {
 export function Pagination({ total, testId }: { total: number; testId: string }) {
   const [params, setParams] = useSearchParams();
   const page = usePageParam();
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  if (total <= PAGE_SIZE) return null;
-  const go = (n: number) => {
+  const pages = pageCount(total);
+  const go = (n: number, replace = false) => {
     const next = new URLSearchParams(params);
     next.set("page", String(n));
-    setParams(next);
+    setParams(next, { replace });
   };
+  // A saved URL can point past the last page once rows are gone: land on the last page instead of an empty list.
+  const target = clampPage(page, total);
+  useEffect(() => {
+    if (target !== page) go(target, true);
+  });
+  if (total <= PAGE_SIZE) return null;
   return (
     <nav data-testid="app-pagination" aria-label="Pagination" className="mt-4 flex items-center gap-3">
       <button type="button" data-testid={testId} className="btn-secondary" disabled={page <= 1} onClick={() => go(page - 1)}>
@@ -112,6 +118,9 @@ export function toLocalInput(iso: string | null | undefined): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 export const fromLocalInput = (value: string): string => new Date(value).toISOString();
+/** The input holds minute precision only: keep the stored ISO value (with its seconds) when the user did not change the field. */
+export const keepIsoIfUnchanged = (local: string, original: string | null | undefined): string =>
+  original && local === toLocalInput(original) ? original : fromLocalInput(local);
 
 export const CYCLE_LABEL: Record<string, string> = {
   draft_setup: "Draft/Setup", open_for_applications: "Open", closed: "Closed", decision_processing: "Processing", results_published: "Published",

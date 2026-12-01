@@ -16,10 +16,11 @@ function reachable(host: string, port: number): Promise<boolean> {
 /** Fails once with a clear message, then prepares the test database (migrate + seed). */
 export default async function setup() {
   const url = new URL(process.env.DATABASE_URL!);
-  if (!(await reachable(url.hostname, Number(url.port || 5432)))) throw new Error(MESSAGE);
+  const host = url.hostname.replace(/^\[|\]$/g, ""); // URL keeps the brackets of an IPv6 host
+  if (!(await reachable(host, Number(url.port || 5432)))) throw new Error(MESSAGE);
   try {
     execFileSync("pnpm", ["db:fresh"], { cwd: root, env: { ...process.env, DATABASE_URL: databaseFor("test") }, stdio: "pipe" });
   } catch (e) {
-    throw new Error(`${MESSAGE}\n${(e as { stderr?: Buffer }).stderr?.toString() ?? e}`);
+    throw new Error(`pnpm db:fresh failed:\n${(e as { stderr?: Buffer }).stderr?.toString() ?? e}`);
   }
 }

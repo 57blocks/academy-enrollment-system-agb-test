@@ -25,6 +25,10 @@ export function parsePage(query: Record<string, unknown> | undefined): Page {
   };
   const page = read("page", 1);
   const pageSize = Math.min(read("pageSize", PAGE_SIZE), PAGE_SIZE);
+  // The offset must stay a safe integer, otherwise the database layer rejects it and the client sees a 500.
+  if (!fieldErrors.length && !Number.isSafeInteger((page - 1) * pageSize)) {
+    fieldErrors.push({ field: "page", message: "page must be a whole number of 1 or more." });
+  }
   if (fieldErrors.length) throw new AppError(400, "VALIDATION_ERROR", fieldErrors[0].message, fieldErrors);
   return { page, pageSize, skip: (page - 1) * pageSize, take: pageSize };
 }

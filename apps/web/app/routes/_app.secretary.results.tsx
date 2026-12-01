@@ -20,7 +20,11 @@ export default function Results() {
   const cycles = useQuery({ queryKey: ["secretary", "cycles-for-results"], queryFn: ({ signal }) => api.cycles.list(1, signal) });
   const list = cycles.data?.items ?? [];
   const chosen = params.get("cycleId") ?? list.find((c) => c.status !== "draft_setup" && c.status !== "open_for_applications")?.id ?? list[0]?.id;
-  const cycle = list.find((c) => c.id === chosen);
+  const inList = list.find((c) => c.id === chosen);
+  // A cycle outside the first page (or reached via ?cycleId=) is fetched by id.
+  const extra = useQuery({ queryKey: ["secretary", "cycle", chosen], queryFn: ({ signal }) => api.cycles.get(chosen!, signal), enabled: !!chosen && !!cycles.data && !inList });
+  const cycle = inList ?? extra.data;
+  const options = cycle && !inList ? [...list, cycle] : list;
 
   const results = useQuery({
     queryKey: ["secretary", "results", chosen],
@@ -46,7 +50,7 @@ export default function Results() {
   });
 
   const closed = data?.cycleStatus === "closed";
-  const hasResult = run?.status === "completed_unpublished";
+  const hasResult = data?.resultsRunStatus === "completed_unpublished";
   const blocks = (data?.offerings ?? []).filter((o) => o.enrolled.length || o.rejected.length);
 
   return (
@@ -58,7 +62,7 @@ export default function Results() {
             data-testid="results-cycle-selector-select" className="field" value={chosen ?? ""}
             onChange={(e) => { setParams({ cycleId: e.target.value }); setBlocker(null); }}
           >
-            {list.map((c) => <option key={c.id} value={c.id}>{c.academicPeriod} · cycle {c.cycleNumber} ({CYCLE_LABEL[c.status]})</option>)}
+            {options.map((c) => <option key={c.id} value={c.id}>{c.academicPeriod} · cycle {c.cycleNumber} ({CYCLE_LABEL[c.status]})</option>)}
           </select>
         </label>
         {cycle && <Link data-testid="results-cycle-link-link" to={`/secretary/cycles/${cycle.id}`} className="text-primary">Cycle details</Link>}

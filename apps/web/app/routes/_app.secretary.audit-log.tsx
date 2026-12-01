@@ -6,11 +6,12 @@ export default function AuditLog() {
   const page = usePageParam();
   const q = useQuery({ queryKey: ["secretary", "audit", page], queryFn: ({ signal }) => api.audit.list(page, signal), staleTime: 0 });
   const items = q.data?.items ?? [];
+  const total = q.data?.total ?? 0;
   return (
     <div className="flex flex-col gap-4">
       <h1>Audit Log</h1>
       <PageState loading={q.isPending} error={q.error} testPrefix="audit-log">
-        {items.length === 0 ? (
+        {total === 0 ? (
           <p data-testid="audit-log-empty" className="card">No changes recorded.</p>
         ) : (
           <>
@@ -28,7 +29,7 @@ export default function AuditLog() {
                 ))}
               </tbody>
             </table>
-            <Pagination total={q.data?.total ?? 0} testId="audit-log-pagination-btn" />
+            <Pagination total={total}testId="audit-log-pagination-btn" />
           </>
         )}
       </PageState>

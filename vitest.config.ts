@@ -4,7 +4,7 @@ import { databaseFor } from "./tools/dev/env";
 // Unit + integration tests: the root .env is loaded here, and the tests run against their own database (<name>_test).
 export default defineConfig({
   test: {
-    include: ["apps/api/**/*.test.ts", "packages/**/*.test.ts"],
+    include: ["apps/api/**/*.test.ts", "apps/web/app/**/*.test.ts", "packages/**/*.test.ts"],
     exclude: ["**/node_modules/**", "e2e/**"],
     globalSetup: ["apps/api/test/global-setup.ts"],
     setupFiles: ["apps/api/test/setup.ts"],

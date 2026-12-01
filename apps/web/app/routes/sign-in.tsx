@@ -45,7 +45,7 @@ export default function SignIn() {
         </label>
         {error && <p data-testid="sign-in-error" role="alert" className="field-error">{error}</p>}
         <button type="submit" data-testid="sign-in-sign-in-btn" className="btn-primary" disabled={busy}>
-          {busy ? "Saving…" : "Sign in"}
+          {busy ? "Signing in…" : "Sign in"}
         </button>
       </form>
     </div>

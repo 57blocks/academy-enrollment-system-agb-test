@@ -1,10 +1,11 @@
 import { Prisma } from "@prisma/client";
-import { AppError, COPY, disciplineCreateSchema, disciplineUpdateSchema, parseBody } from "@enrollment/shared";
+import { AppError, COPY, catalogValidation, disciplineCreateSchema, disciplineUpdateSchema, parseBody } from "@enrollment/shared";
 import { recordAudit } from "../audit/audit.service";
 import { prisma, transaction, type Db } from "../platform/db";
 import { assertNotLocked } from "../platform/edit-lock";
 import { pageOf, parsePage } from "../platform/pagination";
 
+const { MSG } = catalogValidation;
 const withPrereqs = { prerequisites: { include: { prerequisite: true } } } satisfies Prisma.DisciplineInclude;
 type DisciplineFull = Prisma.DisciplineGetPayload<{ include: typeof withPrereqs }>;
 
@@ -25,7 +26,7 @@ async function checkPrerequisites(db: Db, ids: string[], selfId?: string): Promi
   const unique = [...new Set(ids)];
   const found = await db.discipline.count({ where: { id: { in: unique } } });
   if (found !== unique.length) {
-    throw new AppError(400, "VALIDATION_ERROR", "Select valid prerequisites.", [{ field: "prerequisiteIds", message: "Select valid prerequisites." }]);
+    throw new AppError(400, "VALIDATION_ERROR", MSG.prerequisites, [{ field: "prerequisiteIds", message: MSG.prerequisites }]);
   }
 }
 
@@ -38,19 +39,20 @@ export async function createDiscipline(actorId: string, raw: unknown) {
       await assertNotLocked(tx);
       if (await tx.discipline.findUnique({ where: { codeKey: body.code.toLowerCase() } })) throw taken();
       await checkPrerequisites(tx, body.prerequisiteIds);
+      const prerequisiteIds = [...new Set(body.prerequisiteIds)].sort();
       const created = await tx.discipline.create({
         data: {
           code: body.code,
           codeKey: body.code.toLowerCase(),
           name: body.name,
           creditValue: body.creditValue,
-          prerequisites: { create: [...new Set(body.prerequisiteIds)].map((prerequisiteId) => ({ prerequisiteId })) },
+          prerequisites: { create: prerequisiteIds.map((prerequisiteId) => ({ prerequisiteId })) },
         },
       });
-      if (body.prerequisiteIds.length) {
+      if (prerequisiteIds.length) {
         await recordAudit(tx, {
           actorUserId: actorId, actionType: "prerequisites_changed", objectType: "discipline", objectId: created.id,
-          before: [], after: body.prerequisiteIds, summary: `Prerequisites of ${created.code} set`,
+          before: [], after: prerequisiteIds, summary: `Prerequisites of ${created.code} set`,
         });
       }
       return created.id;
@@ -63,7 +65,7 @@ export async function createDiscipline(actorId: string, raw: unknown) {
 }
 
 export async function getDiscipline(id: string) {
-  const d = await prisma.discipline.findUnique({ where: { id }, include: withPrereqs }).catch(() => null);
+  const d = await prisma.discipline.findUnique({ where: { id }, include: withPrereqs });
   if (!d) throw new AppError(404, "NOT_FOUND", COPY.notFound);
   return disciplineBody(d);
 }
@@ -73,6 +75,8 @@ export async function updateDiscipline(actorId: string, id: string, raw: unknown
   try {
     await transaction(async (tx) => {
       await assertNotLocked(tx);
+      // Serialise concurrent edits of one discipline so `before` is always the committed state.
+      await tx.$queryRaw`SELECT id FROM disciplines WHERE id = ${id} FOR UPDATE`;
       const current = await tx.discipline.findUnique({ where: { id }, include: withPrereqs });
       if (!current) throw new AppError(404, "NOT_FOUND", COPY.notFound);
       if (body.code && body.code.toLowerCase() !== current.codeKey) {

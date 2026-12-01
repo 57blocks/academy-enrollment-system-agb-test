@@ -23,7 +23,7 @@ export interface ResultsOffering {
   enrolled: { applicationId: string; studentId: string; name: string; rankPosition: number; completedCredits: number; gradeAverage: number; submittedAt: string }[];
   rejected: { applicationId: string; studentId: string; name: string; rankPosition: number | null; reason: Reason }[];
 }
-export interface CycleResults { cycleId: string; cycleStatus: CycleStatus; latestRun: Run | null; offerings: ResultsOffering[] }
+export interface CycleResults { cycleId: string; cycleStatus: CycleStatus; latestRun: Run | null; resultsRunStatus: "completed_unpublished" | "published" | null; offerings: ResultsOffering[] }
 export interface AuditEntry { id: string; timestamp: string; actor: { id: string; name: string }; actionType: string; objectType: string; objectId: string; summary: string; before: unknown; after: unknown }
 
 const qs = (params: Record<string, string | number | undefined>) => {

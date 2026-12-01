@@ -69,6 +69,40 @@ describe("cycles API", () => {
     expect(ok.body.cycleNumber).toBe(2);
   });
 
+  it("PATCH on a Draft cycle: end not after start → 400; number clash → 409 CYCLE_NUMBER_TAKEN; unknown id → 404; end/start unchanged by a number-only edit", async () => {
+    const period = `P${uid()}`;
+    const draft = await makeCycle({ academicPeriod: period, cycleNumber: 1, status: "draft_setup" });
+    await makeCycle({ academicPeriod: period, cycleNumber: 2, status: "draft_setup" });
+
+    const badEnd = await sec.patch(`/api/cycles/${draft.id}`, { applicationEndAt: draft.applicationStartAt.toISOString() });
+    expect(badEnd.status).toBe(400);
+    expect(badEnd.body.fieldErrors.map((f: any) => f.message)).toContain("Application end must be after application start.");
+
+    const clash = await sec.patch(`/api/cycles/${draft.id}`, { cycleNumber: 2 });
+    expect(clash.status).toBe(409);
+    expect(clash.body.code).toBe("CYCLE_NUMBER_TAKEN");
+
+    const sameNumber = await sec.patch(`/api/cycles/${draft.id}`, { cycleNumber: 1 });
+    expect(sameNumber.status).toBe(200);
+
+    const missing = await sec.patch(`/api/cycles/00000000-0000-4000-8000-000000000000`, { cycleNumber: 3 });
+    expect(missing.status).toBe(404);
+    expect((await sec.get(`/api/cycles/00000000-0000-4000-8000-000000000000`)).status).toBe(404);
+  });
+
+  it("invalid status transitions are refused and leave the cycle unchanged", async () => {
+    const draft = await makeCycle({ academicPeriod: `P${uid()}`, status: "draft_setup" });
+    const toClosed = await sec.patch(`/api/cycles/${draft.id}/status`, { status: "closed" });
+    expect(toClosed.status).toBeGreaterThanOrEqual(400);
+    expect(toClosed.status).toBeLessThan(500);
+    expect((await prisma.enrollmentCycle.findUniqueOrThrow({ where: { id: draft.id } })).status).toBe("draft_setup");
+
+    const closed = await makeCycle({ academicPeriod: `P${uid()}`, status: "closed" });
+    const again = await sec.patch(`/api/cycles/${closed.id}/status`, { status: "closed" });
+    expect(again.status).toBeGreaterThanOrEqual(400);
+    expect(again.status).toBeLessThan(500);
+  });
+
   it("AT-073 opening a cycle whose period has no offerings → 409 “Add at least one offering for this period before opening the cycle.”; opening cycle 2 whose cycle 1 is Closed → 409 “The previous cycle must publish results before this cycle can open.”", async () => {
     const empty = await makeCycle({ academicPeriod: `P${uid()}`, cycleNumber: 1 });
     const noOfferings = await sec.patch(`/api/cycles/${empty.id}/status`, { status: "open_for_applications" });

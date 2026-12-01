@@ -6,13 +6,16 @@ export const useToast = () => useContext(ToastContext);
 
 /** A single toast slot (`app-toast`) mounted once at the root. */
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [message, setMessage] = useState<string | null>(null);
-  const show = useCallback((m: string) => setMessage(m), []);
+  // `id` changes on every show(), so the same text shown again restarts the 6-second timer.
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const show = useCallback((text: string) => setToast((prev) => ({ id: (prev?.id ?? 0) + 1, text })), []);
+  const id = toast?.id;
   useEffect(() => {
-    if (!message) return;
-    const t = setTimeout(() => setMessage(null), 6000);
+    if (id === undefined) return;
+    const t = setTimeout(() => setToast(null), 6000);
     return () => clearTimeout(t);
-  }, [message]);
+  }, [id]);
+  const message = toast?.text ?? null;
   return (
     <ToastContext.Provider value={show}>
       {children}

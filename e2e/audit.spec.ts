@@ -18,4 +18,12 @@ test.describe("audit log page", () => {
     await expect(page.getByRole("button", { name: /export|download|csv/i })).toHaveCount(0);
     await expect(page.getByRole("link", { name: /export|download|csv/i })).toHaveCount(0);
   });
+
+  test("a saved ?page= past the last page lands on the last page, not on 'No changes recorded.'", async ({ page }) => {
+    await signIn(page, SECRETARY);
+    await page.goto("/secretary/audit-log?page=999");
+    await expect(page.getByTestId("audit-log-row").first()).toBeVisible();
+    await expect(page.getByTestId("audit-log-empty")).toHaveCount(0);
+    await expect(page.getByTestId("audit-log-pagination-btn").first()).toBeVisible();
+  });
 });

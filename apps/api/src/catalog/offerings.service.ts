@@ -1,10 +1,11 @@
 import { Prisma } from "@prisma/client";
-import { AppError, COPY, offeringCreateSchema, offeringUpdateSchema, parseBody } from "@enrollment/shared";
+import { AppError, COPY, catalogValidation, offeringCreateSchema, offeringUpdateSchema, parseBody } from "@enrollment/shared";
 import { recordAudit } from "../audit/audit.service";
 import { prisma, transaction } from "../platform/db";
 import { assertNotLocked } from "../platform/edit-lock";
 import { pageOf, parsePage } from "../platform/pagination";
 
+const { MSG } = catalogValidation;
 type OfferingFull = Prisma.OfferingGetPayload<{ include: { discipline: true } }>;
 export const offeringBody = (o: OfferingFull) => ({
   id: o.id,
@@ -17,7 +18,7 @@ export const offeringBody = (o: OfferingFull) => ({
 });
 
 const exists = () => new AppError(409, "OFFERING_EXISTS", COPY.offeringExists, [{ field: "sectionCode", message: COPY.offeringExists }]);
-const noDiscipline = () => new AppError(400, "VALIDATION_ERROR", "Select a discipline.", [{ field: "disciplineId", message: "Select a discipline." }]);
+const noDiscipline = () => new AppError(400, "VALIDATION_ERROR", MSG.discipline, [{ field: "disciplineId", message: MSG.discipline }]);
 
 export async function createOffering(raw: unknown) {
   const body = parseBody(offeringCreateSchema, raw);
@@ -39,7 +40,7 @@ export async function createOffering(raw: unknown) {
 }
 
 export async function getOffering(id: string) {
-  const o = await prisma.offering.findUnique({ where: { id }, include: { discipline: true } }).catch(() => null);
+  const o = await prisma.offering.findUnique({ where: { id }, include: { discipline: true } });
   if (!o) throw new AppError(404, "NOT_FOUND", COPY.notFound);
   return offeringBody(o);
 }
@@ -49,8 +50,18 @@ export async function updateOffering(actorId: string, id: string, raw: unknown) 
   try {
     await transaction(async (tx) => {
       await assertNotLocked(tx);
+      // Row lock: a concurrent application insert (its FK takes a KEY SHARE lock on this row) either
+      // commits before the check below or waits until this transaction ends.
+      await tx.$queryRaw`SELECT id FROM offerings WHERE id = ${id} FOR UPDATE`;
       const current = await tx.offering.findUnique({ where: { id }, include: { discipline: true } });
       if (!current) throw new AppError(404, "NOT_FOUND", COPY.notFound);
+      const identityChanged =
+        (body.disciplineId !== undefined && body.disciplineId !== current.disciplineId) ||
+        (body.academicPeriod !== undefined && body.academicPeriod !== current.academicPeriod) ||
+        (body.sectionCode !== undefined && body.sectionCode !== current.sectionCode);
+      if (identityChanged && (await tx.application.count({ where: { offeringId: id } })) > 0) {
+        throw new AppError(409, "OFFERING_IN_USE", COPY.offeringInUse);
+      }
       if (body.disciplineId && !(await tx.discipline.findUnique({ where: { id: body.disciplineId } }))) throw noDiscipline();
       const next = { ...current, ...body };
       const clash = await tx.offering.findUnique({

@@ -36,6 +36,9 @@ export async function request<T>(method: string, path: string, body?: unknown, s
   } catch {
     data = undefined;
   }
+  // A 5xx that is not one of the API's own { code, message } answers comes from a proxy or gateway in front of a
+  // dead API (Vite dev proxy 500, nginx 502/503/504, usually an empty or HTML body): same as "no answer" (AC-070).
+  if (!res.ok && res.status >= 500 && typeof data?.code !== "string") throw new NetworkError();
   if (!res.ok) throw new ApiError(res.status, data?.code ?? "ERROR", data?.message ?? "Something went wrong. Try again.", data?.fieldErrors ?? []);
   return data as T;
 }

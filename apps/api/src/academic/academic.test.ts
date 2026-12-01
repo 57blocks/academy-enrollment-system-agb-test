@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import {
-  Client, ana, makeApplication, makeCycle, makeOffering, makeStudent, prisma, secretary, seedDiscipline, startApp, stopApps, uid,
+  Client, ana, makeApplication, makeCycle, makeOffering, makeStudent, prisma, secretary, seedDiscipline, sleep, startApp, stopApps, uid,
 } from "../../test/helpers";
 
 let app: FastifyInstance;
@@ -78,5 +79,54 @@ describe("academic profile API", () => {
     const stored = await prisma.academicProfile.findUniqueOrThrow({ where: { studentId: student.id } });
     expect(Number(stored.gradeAverage)).toBe(10);
     expect(stored.completedCredits).toBe(60);
+  });
+
+  it("rejects a grade with more than 2 decimals (Q-011) and over-limit values with messages that state the limit", async () => {
+    const student = await makeStudent();
+    const grade = await put(student.id, { gradeAverage: 7.123 });
+    expect(grade.status).toBe(400);
+    expect(grade.body.fieldErrors).toContainEqual({ field: "gradeAverage", message: "Grade average must be between 0 and 10." });
+    expect((await put(student.id, { gradeAverage: 7.12 })).status).toBe(200);
+    const credits = await put(student.id, { completedCredits: 150000 });
+    expect(credits.status).toBe(400);
+    expect(credits.body.fieldErrors).toContainEqual({ field: "completedCredits", message: "Completed credits must not exceed 100000." });
+  });
+
+  it("PUT for an unknown or non-student id → 404 and writes nothing", async () => {
+    expect((await put(randomUUID())).status).toBe(404);
+    expect((await put("SEC001")).status).toBe(404);
+    expect(await prisma.academicProfile.findUnique({ where: { studentId: "SEC001" } })).toBeNull();
+  });
+
+  it("an unchanged save writes no audit entries", async () => {
+    const student = await makeStudent({ profile: { completedCredits: 60, gradeAverage: 7.8 } });
+    expect((await put(student.id)).status).toBe(200);
+    expect(await prisma.auditLogEntry.count({ where: { objectId: student.id } })).toBe(0);
+  });
+
+  it("a save waits for the student's row lock, so the audit 'before' value is the committed one", async () => {
+    const student = await makeStudent({ profile: { completedCredits: 60, gradeAverage: 7.8 } });
+    let saved = false;
+    let pending: Promise<unknown> = Promise.resolve();
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${student.id} FOR UPDATE`;
+      pending = put(student.id, { completedCredits: 70 }).then((r) => ((saved = true), r));
+      await sleep(400);
+      expect(saved).toBe(false);
+      await tx.academicProfile.update({ where: { studentId: student.id }, data: { completedCredits: 65 } });
+    });
+    expect(((await pending) as { status: number }).status).toBe(200);
+    const audit = await prisma.auditLogEntry.findMany({ where: { objectId: student.id, actionType: "completed_credits_changed" } });
+    expect(audit.map((a) => [Number(a.beforeValue), Number(a.afterValue)])).toEqual([[65, 70]]);
+  });
+
+  it("GET /api/me/academic-profile returns only the signed-in student's record; /api/students/:id is Secretary-only", async () => {
+    const mine = await (await ana(app)).get("/api/me/academic-profile");
+    expect(mine.status).toBe(200);
+    expect(mine.body.studentId).toBe("S001");
+    const other = await (await ana(app)).get("/api/students/S002");
+    expect(other.status).toBe(403);
+    expect((await sec.get("/api/students/S002")).body.studentId).toBe("S002");
+    expect((await sec.get(`/api/students/${randomUUID()}`)).status).toBe(404);
   });
 });

@@ -11,7 +11,7 @@ export default function Students() {
     <div className="flex flex-col gap-4">
       <h1>Student Academic Data</h1>
       <PageState loading={q.isPending} error={q.error} testPrefix="students">
-        {items.length === 0 ? (
+        {(q.data?.total ?? 0) === 0 ? (
           <p data-testid="students-empty" className="card">No students yet. Preload student academic data to get started.</p>
         ) : (
           <>

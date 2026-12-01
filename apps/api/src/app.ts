@@ -62,8 +62,8 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   // Restart recovery and the 10-minute watchdog (DEC-008, CON-002).
   let timer: NodeJS.Timeout | undefined;
   app.addHook("onReady", async () => {
-    await runDecisionWatchdog(new Date()).catch((e) => app.log.error({ err: e }, "watchdog failed at startup"));
-    timer = setInterval(() => void runDecisionWatchdog(new Date()).catch(() => undefined), 60_000);
+    await runDecisionWatchdog(opts.clock()).catch((e) => app.log.error({ err: e }, "watchdog failed at startup"));
+    timer = setInterval(() => void runDecisionWatchdog(opts.clock()).catch((e) => app.log.error({ err: e }, "watchdog tick failed")), 60_000);
     timer.unref();
   });
   app.addHook("onClose", async () => timer && clearInterval(timer));

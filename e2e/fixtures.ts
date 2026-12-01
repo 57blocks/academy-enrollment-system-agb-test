@@ -128,12 +128,18 @@ export async function stubApi(
 
 export const page1 = (items: unknown[], total = items.length) => ({ items, page: 1, pageSize: 50, total });
 
-/** Pick an option of a native <select> by (part of) its visible text. */
+/**
+ * Pick an option of a native <select>. A string is a discipline code and must match the whole code
+ * (options read "CODE — name"), so "CS30" never selects "CS301"; a RegExp is matched as given.
+ */
 export async function selectByText(page: Page, testId: string, text: string | RegExp) {
   const select = page.getByTestId(testId);
-  const value = await select.locator("option", { hasText: text }).first().getAttribute("value");
-  expect(value, `${testId} has an option matching ${text}`).not.toBeNull();
+  const pattern = typeof text === "string" ? new RegExp(`^\\s*${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+—`) : text;
+  const value = await select.locator("option", { hasText: pattern }).first().getAttribute("value");
+  expect(value, `${testId} has an option matching ${pattern}`).not.toBeNull();
   await select.selectOption(value!);
+  // the option is really selected (the prerequisites picker is a multi-select, so toHaveValue does not apply)
+  await expect.poll(() => select.evaluate((el, v) => Array.from((el as HTMLSelectElement).selectedOptions).some((o) => o.value === v), value!)).toBe(true);
 }
 
 export async function expectToast(page: Page, text: string) {

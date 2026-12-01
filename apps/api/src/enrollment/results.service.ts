@@ -24,6 +24,8 @@ export async function cycleResults(cycleId: string) {
     cycleId,
     cycleStatus: cycle.status,
     latestRun: latest ? runBody(latest) : null,
+    /** Status of the run whose results are listed below (a failed rerun leaves the earlier results in place, Q-018). */
+    resultsRunStatus: shown ? (shown.status as "completed_unpublished" | "published") : null,
     offerings: offerings.map((o) => {
       const mine = results.filter((r) => r.offeringId === o.id);
       const enrolled = mine.filter((r) => r.decision === "enrolled").sort((a, b) => rank(a.rankPosition, b.rankPosition));

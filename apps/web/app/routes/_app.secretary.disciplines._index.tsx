@@ -14,7 +14,7 @@ export default function Disciplines() {
         <Link data-testid="disciplines-create-discipline-btn" to="/secretary/disciplines/new" className="btn-primary">Create Discipline</Link>
       </div>
       <PageState loading={q.isPending} error={q.error} testPrefix="disciplines">
-        {items.length === 0 ? (
+        {(q.data?.total ?? 0) === 0 ? (
           <div data-testid="disciplines-empty" className="card">
             <p>No disciplines yet.</p>
             <Link to="/secretary/disciplines/new" className="text-primary">Create the first discipline</Link>

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
-import { Client, makeOffering, prisma, secretary, seedDiscipline, startApp, stopApps, uid } from "../../test/helpers";
+import { Client, makeApplication, makeCycle, makeDiscipline, makeOffering, makeStudent, prisma, secretary, seedDiscipline, startApp, stopApps, uid } from "../../test/helpers";
 
 let app: FastifyInstance;
 let sec: Client;
@@ -55,11 +55,46 @@ describe("offerings API", () => {
     expect(patched.body.seatCapacity).toBe(3);
     const log = await sec.get("/api/audit-log");
     expect(log.status).toBe(200);
-    const newest = log.body.items[0];
+    const newest = log.body.items.find((i: any) => i.objectId === offering.id);
     expect(newest).toMatchObject({ actionType: "seat_capacity_changed", objectId: offering.id });
     expect(newest.actor.id).toBe("SEC001");
     expect(JSON.stringify(newest.before)).toMatch(/\b2\b/);
     expect(JSON.stringify(newest.after)).toMatch(/\b3\b/);
     expect(newest.summary).toContain("2 → 3");
+  });
+
+  it("PATCH an offering to another offering's discipline/period/section → 409 OFFERING_EXISTS; unknown disciplineId → 400; unknown id → 404", async () => {
+    const period = `P${uid()}`;
+    const d = await makeDiscipline();
+    await makeOffering({ disciplineId: d.id, academicPeriod: period, sectionCode: "A" });
+    const b = await makeOffering({ disciplineId: d.id, academicPeriod: period, sectionCode: "B" });
+    const clash = await sec.patch(`/api/offerings/${b.id}`, { sectionCode: "A" });
+    expect(clash.status).toBe(409);
+    expect(clash.body.code).toBe("OFFERING_EXISTS");
+    const unknown = await sec.patch(`/api/offerings/${b.id}`, { disciplineId: "00000000-0000-4000-8000-000000000000" });
+    expect(unknown.status).toBe(400);
+    expect(unknown.body.fieldErrors).toContainEqual({ field: "disciplineId", message: "Select a discipline." });
+    const missing = await sec.patch("/api/offerings/00000000-0000-4000-8000-000000000000", { seatCapacity: 3 });
+    expect(missing.status).toBe(404);
+    expect((await prisma.offering.findUniqueOrThrow({ where: { id: b.id } })).sectionCode).toBe("B");
+  });
+
+  it("PATCH discipline/period/section of an offering that already has an application → 409 OFFERING_IN_USE and nothing changes; seat capacity and unchanged identity still save", async () => {
+    const period = `P${uid()}`;
+    const other = await makeDiscipline();
+    const offering = await makeOffering({ academicPeriod: period, sectionCode: "A", seatCapacity: 2 });
+    const cycle = await makeCycle({ academicPeriod: period });
+    const student = await makeStudent();
+    await makeApplication({ studentId: student.id, offeringId: offering.id, cycleId: cycle.id, status: "canceled", canceledAt: new Date() });
+    for (const change of [{ academicPeriod: `${period}-2` }, { sectionCode: "Z" }, { disciplineId: other.id }]) {
+      const res = await sec.patch(`/api/offerings/${offering.id}`, change);
+      expect(res.status, JSON.stringify(change)).toBe(409);
+      expect(res.body.code).toBe("OFFERING_IN_USE");
+    }
+    const after = await prisma.offering.findUniqueOrThrow({ where: { id: offering.id } });
+    expect(after).toMatchObject({ disciplineId: offering.disciplineId, academicPeriod: period, sectionCode: "A" });
+    const same = await sec.patch(`/api/offerings/${offering.id}`, { disciplineId: offering.disciplineId, academicPeriod: period, sectionCode: "A", seatCapacity: 7 });
+    expect(same.status).toBe(200);
+    expect(same.body.seatCapacity).toBe(7);
   });
 });

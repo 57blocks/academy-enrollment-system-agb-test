@@ -7,10 +7,12 @@ export const landingFor = (role: Role) => (role === "secretary" ? "/secretary/cy
 
 export function useSession() {
   const q = useQuery({ queryKey: ME_KEY, queryFn: ({ signal }) => api.auth.me(signal), staleTime: Infinity });
+  const signedOut = q.error instanceof ApiError && q.error.status === 401;
   return {
-    user: q.data?.user,
+    // A failed refetch keeps the previous data; a 401 means that user is no longer signed in.
+    user: signedOut ? undefined : q.data?.user,
     loading: q.isPending,
-    signedOut: q.error instanceof ApiError && q.error.status === 401,
+    signedOut,
     error: q.error && !(q.error instanceof ApiError && q.error.status === 401) ? q.error : null,
     refetch: q.refetch,
   };

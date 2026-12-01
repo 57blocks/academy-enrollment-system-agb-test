@@ -205,4 +205,25 @@ describe("applications API", () => {
     expect(mine.status).toBe(200);
     for (const res of [list, detail, mine]) expect(keys(res.body).filter((k) => forbidden.test(k))).toEqual([]);
   });
+
+  it("browse: a canceled application is not shown as applied, and offerings of every open cycle are listed", async () => {
+    const one = await openOffering();
+    const two = await openOffering();
+    const first = await apply(b, one.offering.id);
+    expect((await b.post(`/api/student/applications/${first.body.id}/cancellation`)).status).toBe(200);
+    const list = await b.get("/api/student/offerings");
+    const byId = (id: string) => list.body.items.find((o: any) => o.id === id);
+    expect(byId(one.offering.id)).toBeDefined();
+    expect(byId(one.offering.id).myApplication).toBeNull();
+    expect(byId(two.offering.id)).toBeDefined(); // a second open cycle in another period is not hidden
+  });
+
+  it("two concurrent cancellations of one application write a single audit entry", async () => {
+    const { offering } = await openOffering();
+    const created = await apply(b, offering.id);
+    const url = `/api/student/applications/${created.body.id}/cancellation`;
+    const [r1, r2] = await Promise.all([b.post(url), b.post(url)]);
+    expect([r1.status, r2.status]).toEqual([200, 200]);
+    expect(await prisma.auditLogEntry.count({ where: { objectId: created.body.id, actionType: "application_canceled" } })).toBe(1);
+  });
 });

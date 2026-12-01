@@ -20,4 +20,11 @@ describe("GET /health", () => {
     expect(down.status).toBe(503);
     expect(down.body).toEqual({ status: "degraded" });
   });
+
+  it("does not leave its 3-second timeout timer pending after a probe", async () => {
+    const before = process.getActiveResourcesInfo().filter((r) => r === "Timeout").length;
+    await new Client(app).get("/health");
+    const after = process.getActiveResourcesInfo().filter((r) => r === "Timeout").length;
+    expect(after).toBeLessThanOrEqual(before);
+  });
 });

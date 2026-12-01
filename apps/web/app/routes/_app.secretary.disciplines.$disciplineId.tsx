@@ -48,6 +48,7 @@ export default function DisciplineEdit() {
     },
     onError: (e) => {
       if (e instanceof ApiError) setErrors(e.fieldErrors.length ? [...new Set(e.fieldErrors.map((f) => f.message))] : [e.message]);
+      else setErrors([e instanceof Error ? e.message : "Something went wrong. Try again."]);
     },
   });
   const edit = <T,>(set: (v: T) => void) => (v: T) => (setDirty(true), setErrors([]), set(v));
@@ -77,6 +78,7 @@ export default function DisciplineEdit() {
               {options.map((d) => <option key={d.id} value={d.id}>{d.code} — {d.name}</option>)}
             </select>
           </label>
+          {all.error && <p role="alert" className="field-error">{all.error instanceof Error ? all.error.message : "Something went wrong. Try again."}</p>}
           {errors.length > 0 && (
             <div data-testid="discipline-detail-edit-error" role="alert" className="field-error">{errors.map((m) => <p key={m}>{m}</p>)}</div>
           )}

@@ -80,4 +80,38 @@ describe("disciplines API", () => {
     const rows = await prisma.disciplinePrerequisite.findMany({ where: { disciplineId: d.id } });
     expect(rows.map((r) => r.prerequisiteId)).toEqual([other.id]);
   });
+
+  it("PATCH a discipline's code to another discipline's code (any case) → 409 DISCIPLINE_CODE_TAKEN; code unchanged", async () => {
+    const a = await makeDiscipline();
+    const b = await makeDiscipline();
+    const res = await sec.patch(`/api/disciplines/${b.id}`, { code: a.code.toLowerCase() });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("DISCIPLINE_CODE_TAKEN");
+    expect((await prisma.discipline.findUniqueOrThrow({ where: { id: b.id } })).code).toBe(b.code);
+  });
+
+  it("POST with duplicate prerequisite ids stores each once and audits the same deduplicated, sorted list", async () => {
+    const p1 = await makeDiscipline();
+    const p2 = await makeDiscipline();
+    const [lo, hi] = [p1.id, p2.id].sort();
+    const created = await sec.post("/api/disciplines", body({ prerequisiteIds: [hi, lo, hi] }));
+    expect(created.status).toBe(201);
+    expect(await prisma.disciplinePrerequisite.count({ where: { disciplineId: created.body.id } })).toBe(2);
+    const entry = await prisma.auditLogEntry.findFirstOrThrow({ where: { objectId: created.body.id, actionType: "prerequisites_changed" } });
+    expect(entry.afterValue).toEqual([lo, hi]);
+  });
+
+  it("concurrent PATCHes of one discipline's prerequisites serialise: audit entries chain (second before = first after)", async () => {
+    const a = await makeDiscipline();
+    const b = await makeDiscipline();
+    const d = await makeDiscipline();
+    await Promise.all([
+      sec.patch(`/api/disciplines/${d.id}`, { prerequisiteIds: [a.id] }),
+      sec.patch(`/api/disciplines/${d.id}`, { prerequisiteIds: [b.id] }),
+    ]);
+    const entries = await prisma.auditLogEntry.findMany({ where: { objectId: d.id, actionType: "prerequisites_changed" }, orderBy: { timestamp: "asc" } });
+    expect(entries).toHaveLength(2);
+    expect(entries[0].beforeValue).toEqual([]);
+    expect(entries[1].beforeValue).toEqual(entries[0].afterValue);
+  });
 });

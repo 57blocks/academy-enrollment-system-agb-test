@@ -19,7 +19,7 @@ export default function CycleDashboard() {
         <Link data-testid="cycles-create-cycle-btn" to="/secretary/cycles/new" className="btn-primary">Create Cycle</Link>
       </div>
       <PageState loading={q.isPending} error={q.error} testPrefix="cycles">
-        {items.length === 0 ? (
+        {(q.data?.total ?? 0) === 0 ? (
           <p data-testid="cycles-empty" className="card">No cycles yet. Create a cycle to start enrollment setup.</p>
         ) : (
           <>

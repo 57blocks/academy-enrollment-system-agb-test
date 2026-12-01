@@ -25,7 +25,7 @@ async function ensureDatabase() {
 }
 
 function migrate() {
-  execFileSync("pnpm", ["exec", "prisma", "migrate", "deploy", "--schema", "prisma/schema.prisma"], { cwd: apiDir, env: process.env, stdio: "ignore" });
+  execFileSync("pnpm", ["exec", "prisma", "migrate", "deploy", "--schema", "prisma/schema.prisma"], { cwd: apiDir, env: process.env, stdio: ["ignore", "ignore", "inherit"] });
 }
 
 const day = 86_400_000;

@@ -9,11 +9,12 @@ export const MSG = {
   section: "Enter the section code.",
   period: "Enter the academic period.",
   discipline: "Select a discipline.",
+  prerequisites: "Select valid prerequisites.",
 };
 
 const wholeAtLeast1 = (message: string) => z.number({ required_error: message, invalid_type_error: message }).int(message).min(1, message).max(100000, message);
 
-const prerequisiteIds = z.array(uuid("Select valid prerequisites."), { invalid_type_error: "Select valid prerequisites.", required_error: "Select valid prerequisites." }).max(200);
+const prerequisiteIds = z.array(uuid(MSG.prerequisites), { invalid_type_error: MSG.prerequisites, required_error: MSG.prerequisites }).max(200);
 
 export const disciplineCreateSchema = z.object({
   code: text(MSG.code, 20),

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
+import { profileSchema } from "@enrollment/shared";
 import { api } from "../api/services";
 import { ApiError } from "../api/client";
 import { useToast } from "../components/Feedback";
@@ -23,23 +24,42 @@ export default function StudentEdit() {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
 
+  const dirtyRef = useRef(false);
+  const hydratedFor = useRef<string | null>(null);
+  const markDirty = (v: boolean) => { dirtyRef.current = v; setDirty(v); };
+
   useEffect(() => {
     const s = detail.data;
     if (!s) return;
+    // A refetch must not overwrite unsaved edits; a different student always hydrates.
+    if (dirtyRef.current && hydratedFor.current === studentId) return;
+    hydratedFor.current = studentId;
     setCredits(s.completedCredits === null ? "" : String(s.completedCredits));
     setGrade(s.gradeAverage === null ? "" : String(s.gradeAverage));
     setDone(s.completedDisciplines.map((d) => d.id));
-    setDirty(false);
-  }, [detail.data]);
+    markDirty(false);
+  }, [detail.data, studentId]);
+
+  // Unparseable text becomes NaN so the shared schema rejects it; JSON would otherwise turn NaN into null ("cleared").
+  const body = () => ({
+    completedCredits: credits.trim() === "" ? null : /^\d+$/.test(credits.trim()) ? Number(credits.trim()) : NaN,
+    gradeAverage: grade.trim() === "" ? null : /^\d+(\.\d+)?$/.test(grade.trim()) ? Number(grade.trim()) : NaN,
+    completedDisciplineIds: done,
+  });
+
+  const submit = () => {
+    const parsed = profileSchema.safeParse(body());
+    if (!parsed.success) {
+      setErrors([...new Set(parsed.error.issues.map((i) => i.message))]);
+      return;
+    }
+    save.mutate(parsed.data);
+  };
 
   const save = useMutation({
-    mutationFn: () => api.academic.saveProfile(studentId, {
-      completedCredits: credits.trim() === "" ? null : Number(credits),
-      gradeAverage: grade.trim() === "" ? null : Number(grade),
-      completedDisciplineIds: done,
-    }),
+    mutationFn: (payload: { completedCredits: number | null; gradeAverage: number | null; completedDisciplineIds: string[] }) => api.academic.saveProfile(studentId, payload),
     onSuccess: async (saved) => {
-      setDirty(false);
+      markDirty(false);
       qc.setQueryData(["secretary", "student", studentId], saved);
       await qc.invalidateQueries({ queryKey: ["secretary"] });
       toast("Student academic data saved.");
@@ -48,7 +68,7 @@ export default function StudentEdit() {
       if (e instanceof ApiError) setErrors(e.fieldErrors.length ? [...new Set(e.fieldErrors.map((f) => f.message))] : [e.message]);
     },
   });
-  const edit = <T,>(set: (v: T) => void) => (v: T) => (setDirty(true), setErrors([]), set(v));
+  const edit = <T,>(set: (v: T) => void) => (v: T) => (markDirty(true), setErrors([]), set(v));
   const cancel = () => (dirty ? setConfirmDiscard(true) : navigate("/secretary/students"));
   const s = detail.data;
 
@@ -57,7 +77,7 @@ export default function StudentEdit() {
       <h1>Student Academic Data{s ? `: ${s.name}` : ""}</h1>
       {locked && <EditLockBanner />}
       <PageState loading={detail.isPending} error={detail.error} testPrefix="student-academic-detail-edit">
-        <form className="card flex flex-col gap-4" noValidate onSubmit={(e) => (e.preventDefault(), save.mutate())}>
+        <form className="card flex flex-col gap-4" noValidate onSubmit={(e) => (e.preventDefault(), submit())}>
           <p>Review status: <span data-testid="student-academic-detail-edit-review-status" className="badge">{s?.reviewStatus === "complete" ? "Complete" : "Needs review"}</span></p>
           <label className="flex flex-col gap-1">Completed credits
             <input data-testid="student-academic-detail-edit-completed-credits-input" className="field" inputMode="numeric" value={credits} disabled={locked} onChange={(e) => edit(setCredits)(e.target.value)} />

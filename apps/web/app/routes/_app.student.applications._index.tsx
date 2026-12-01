@@ -11,7 +11,7 @@ export default function MyApplications() {
     <div className="flex flex-col gap-4">
       <h1>My Applications &amp; Results</h1>
       <PageState loading={q.isPending} error={q.error} testPrefix="applications">
-        {items.length === 0 ? (
+        {(q.data?.total ?? 0) === 0 ? (
           <div data-testid="applications-empty" className="card flex flex-col gap-3">
             <p>You have not applied to any offerings yet.</p>
             <Link data-testid="applications-browse-available-offerings-link" to="/student/offerings" className="btn-primary self-start">Browse Available Offerings</Link>

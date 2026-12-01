@@ -48,6 +48,7 @@ export default function OfferingEdit() {
     },
     onError: (e) => {
       if (e instanceof ApiError) setErrors(e.fieldErrors.length ? [...new Set(e.fieldErrors.map((f) => f.message))] : [e.message]);
+      else setErrors([e instanceof Error ? e.message : "Something went wrong. Try again."]);
     },
   });
   const edit = <T,>(set: (v: T) => void) => (v: T) => (setDirty(true), setErrors([]), set(v));
@@ -74,6 +75,7 @@ export default function OfferingEdit() {
           <label className="flex flex-col gap-1">Seat capacity
             <input data-testid="offering-detail-edit-seat-capacity-input" className="field" inputMode="numeric" value={capacity} disabled={locked} onChange={(e) => edit(setCapacity)(e.target.value)} />
           </label>
+          {disciplines.error && <p role="alert" className="field-error">{disciplines.error instanceof Error ? disciplines.error.message : "Something went wrong. Try again."}</p>}
           {errors.length > 0 && (
             <div data-testid="offering-detail-edit-error" role="alert" className="field-error">{errors.map((m) => <p key={m}>{m}</p>)}</div>
           )}

@@ -14,7 +14,7 @@ export default function Offerings() {
         <Link data-testid="offerings-create-offering-btn" to="/secretary/offerings/new" className="btn-primary">Create Offering</Link>
       </div>
       <PageState loading={q.isPending} error={q.error} testPrefix="offerings">
-        {items.length === 0 ? (
+        {(q.data?.total ?? 0) === 0 ? (
           <div data-testid="offerings-empty" className="card">
             <p>No offerings yet.</p>
             <Link to="/secretary/offerings/new" className="text-primary">Create the first offering</Link>

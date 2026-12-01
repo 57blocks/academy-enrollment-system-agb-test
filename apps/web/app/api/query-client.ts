@@ -1,6 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
-import { NetworkError } from "./client";
+import { ApiError, NetworkError } from "./client";
 
 /** Whether the last failed request was a network failure (drives the shell's banner, AC-070). */
 let networkDown = false;
@@ -13,13 +13,24 @@ const setNetworkDown = (v: boolean) => {
 };
 export const useNetworkDown = () => useSyncExternalStore((cb) => (listeners.add(cb), () => listeners.delete(cb)), () => networkDown, () => false);
 
+/** A 401 from any request other than /me means the session ended: re-ask /me so the shell goes to Sign In. */
+function sessionEnded(e: unknown, queryKey?: readonly unknown[]) {
+  if (e instanceof ApiError && e.status === 401 && queryKey?.[0] !== ME_KEY[0]) void queryClient.invalidateQueries({ queryKey: ME_KEY });
+}
+
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({
-    onError: (e) => e instanceof NetworkError && setNetworkDown(true),
+    onError: (e, q) => {
+      if (e instanceof NetworkError) setNetworkDown(true);
+      sessionEnded(e, q.queryKey);
+    },
     onSuccess: () => setNetworkDown(false),
   }),
   mutationCache: new MutationCache({
-    onError: (e) => e instanceof NetworkError && setNetworkDown(true),
+    onError: (e) => {
+      if (e instanceof NetworkError) setNetworkDown(true);
+      sessionEnded(e);
+    },
     onSuccess: () => setNetworkDown(false),
   }),
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 5_000 } },

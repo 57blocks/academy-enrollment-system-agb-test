@@ -82,9 +82,11 @@ export async function apply(studentId: string, raw: unknown) {
 
 export async function cancel(studentId: string, id: string) {
   await transaction(async (tx) => {
+    const first = await loadOwn(tx, studentId, id);
+    const cycle = await lockCycle(tx, first.cycleId);
+    // Re-read under the cycle lock: a concurrent cancel may have won while we waited.
     const own = await loadOwn(tx, studentId, id);
     if (own.status === "canceled") return; // idempotent: same record, no new audit entry (AC-019)
-    const cycle = await lockCycle(tx, own.cycleId);
     if (cycle.status !== "open_for_applications" || own.status !== "submitted") throw notOpen();
     assertTransition("application", own.status, "canceled");
     const who = await tx.user.findUniqueOrThrow({ where: { id: studentId } });
@@ -97,22 +99,23 @@ export async function cancel(studentId: string, id: string) {
   return getMine(studentId, id);
 }
 
-/** GET /api/student/offerings: offerings of the open cycle's period that still have seats (Q-022). */
+/** GET /api/student/offerings: offerings of every open cycle's period that still have seats (Q-022). */
 export async function browseOfferings(studentId: string) {
-  const cycle = await prisma.enrollmentCycle.findFirst({ where: { status: "open_for_applications" }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
-  if (!cycle) return { cycle: null, items: [] };
-  const seats = await availableSeatsMap(prisma, cycle.id);
-  const offerings = await prisma.offering.findMany({
-    where: { academicPeriod: cycle.academicPeriod, id: { in: [...seats].filter(([, n]) => n > 0).map(([id]) => id) } },
-    include: { discipline: { include: { prerequisites: { include: { prerequisite: true } } } } },
-    orderBy: [{ discipline: { codeKey: "asc" } }, { sectionCode: "asc" }],
-  });
-  const mine = await prisma.application.findMany({ where: { studentId, cycleId: cycle.id, offeringId: { in: offerings.map((o) => o.id) } }, orderBy: { submittedAt: "desc" } });
-  return {
-    cycle: cycleSummary(cycle),
-    items: offerings.map((o) => {
+  const cycles = await prisma.enrollmentCycle.findMany({ where: { status: "open_for_applications" }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  if (!cycles.length) return { cycle: null, items: [] };
+  const items = [];
+  for (const cycle of cycles) {
+    const seats = await availableSeatsMap(prisma, cycle.id);
+    const offerings = await prisma.offering.findMany({
+      where: { academicPeriod: cycle.academicPeriod, id: { in: [...seats].filter(([, n]) => n > 0).map(([id]) => id) } },
+      include: { discipline: { include: { prerequisites: { include: { prerequisite: true } } } } },
+      orderBy: [{ discipline: { codeKey: "asc" } }, { sectionCode: "asc" }],
+    });
+    // Only an active application counts as "applied"; a canceled one can be re-submitted.
+    const mine = await prisma.application.findMany({ where: { studentId, cycleId: cycle.id, status: "submitted", offeringId: { in: offerings.map((o) => o.id) } }, orderBy: { submittedAt: "desc" } });
+    for (const o of offerings) {
       const own = mine.find((m) => m.offeringId === o.id);
-      return {
+      items.push({
         id: o.id,
         disciplineCode: o.discipline.code,
         disciplineName: o.discipline.name,
@@ -120,9 +123,10 @@ export async function browseOfferings(studentId: string) {
         sectionCode: o.sectionCode,
         prerequisites: o.discipline.prerequisites.map((p) => ({ code: p.prerequisite.code, name: p.prerequisite.name })),
         myApplication: own ? { id: own.id, status: effectiveStatus(own.status, cycle.status) } : null,
-      };
-    }),
-  };
+      });
+    }
+  }
+  return { cycle: cycleSummary(cycles[0]), items };
 }
 
 const cycleSummary = (c: { id: string; cycleNumber: number; academicPeriod?: string; status: string; applicationStartAt: Date; applicationEndAt: Date }) => ({

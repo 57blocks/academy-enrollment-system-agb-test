@@ -34,6 +34,17 @@ describe("audit log API", () => {
     expect(new Date(page2.body.items[0].timestamp).getTime()).toBeLessThanOrEqual(times[times.length - 1]);
   });
 
+  it("a huge or past-the-end ?page= never gives a 500: 200 with no items, or 400", async () => {
+    for (const page of ["99999999999", "999999"]) {
+      const res = await sec.get(`/api/audit-log?page=${page}`);
+      expect([200, 400]).toContain(res.status);
+      if (res.status === 200) {
+        expect(res.body.items).toEqual([]);
+        expect(res.body.total).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it("AT-057 GET /api/audit-log as a Student → 403; with no session → 401", async () => {
     const student = await ana(app);
     const forbidden = await student.get("/api/audit-log");

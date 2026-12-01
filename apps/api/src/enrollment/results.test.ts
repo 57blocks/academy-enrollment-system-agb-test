@@ -119,4 +119,14 @@ describe("results, publication and rerun", () => {
       for (const r of results.filter((x) => x.decision === "rejected")) expect(r.reason).toBe("no_seats_rank_too_low");
     }
   });
+
+  it("after a failed rerun the earlier unpublished results stay listed and resultsRunStatus says completed_unpublished", async () => {
+    const s = await makeClosedScenario({ seats: 2, applicants: [{ completedCredits: 900 }] });
+    const done = await runAndWait(s.cycle.id);
+    expect(done.status).toBe("completed_unpublished");
+    await prisma.decisionRun.create({ data: { cycleId: s.cycle.id, status: "failed", triggeredById: "SEC001", failureMessage: "boom", startedAt: new Date(Date.now() + 1000) } });
+    const res = await sec.get(`/api/cycles/${s.cycle.id}/results`);
+    expect(res.body.latestRun.status).toBe("failed");
+    expect(res.body.resultsRunStatus).toBe("completed_unpublished");
+  });
 });

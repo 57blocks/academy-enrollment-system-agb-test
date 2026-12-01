@@ -2,10 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../api/services";
-import { ApiError } from "../api/client";
+import { ApiError, errorMessage } from "../api/client";
 import { COPY } from "../copy";
 import { useToast } from "../components/Feedback";
-import { CYCLE_LABEL_LONG, DiscardDialog, EditLockBanner, PageState, fromLocalInput, toLocalInput } from "../components/ui";
+import { CYCLE_LABEL_LONG, DiscardDialog, EditLockBanner, PageState, keepIsoIfUnchanged, toLocalInput } from "../components/ui";
 import { useEditLocked } from "../hooks";
 
 export default function CycleDetail() {
@@ -15,7 +15,9 @@ export default function CycleDetail() {
   const qc = useQueryClient();
   const toast = useToast();
   const locked = useEditLocked();
-  const detail = useQuery({ queryKey: ["secretary", "cycle", cycleId], queryFn: ({ signal }) => api.cycles.get(cycleId, signal), enabled: !isNew });
+  const detail = useQuery({ queryKey: ["secretary", "cycle", cycleId], queryFn: ({ signal }) => api.cycles.get(cycleId, signal), enabled: !isNew,
+    refetchInterval: (q) => (q.state.data?.status === "decision_processing" ? 2000 : false),
+  });
   const status = detail.data?.status;
   const results = useQuery({
     queryKey: ["secretary", "cycle-results", cycleId],
@@ -46,6 +48,7 @@ export default function CycleDetail() {
 
   const showError = (e: unknown) => {
     if (e instanceof ApiError) setErrors(e.fieldErrors.length ? [...new Set(e.fieldErrors.map((f) => f.message))] : [e.message]);
+    else setErrors([errorMessage(e)]);
   };
   const refresh = () => qc.invalidateQueries({ queryKey: ["secretary"] });
 
@@ -54,9 +57,9 @@ export default function CycleDetail() {
       const body = {
         cycleNumber: number.trim() === "" ? undefined : Number(number),
         academicPeriod: period,
-        applicationStartAt: start ? fromLocalInput(start) : undefined,
-        applicationEndAt: end ? fromLocalInput(end) : undefined,
-        decisionActionDate: decisionDate ? fromLocalInput(decisionDate) : null,
+        applicationStartAt: start ? keepIsoIfUnchanged(start, detail.data?.applicationStartAt) : undefined,
+        applicationEndAt: end ? keepIsoIfUnchanged(end, detail.data?.applicationEndAt) : undefined,
+        decisionActionDate: decisionDate ? keepIsoIfUnchanged(decisionDate, detail.data?.decisionActionDate) : null,
       };
       return isNew ? api.cycles.create(body) : api.cycles.update(cycleId, body);
     },
@@ -88,7 +91,14 @@ export default function CycleDetail() {
 
   return (
     <div className="flex max-w-2xl flex-col gap-4">
-      <Link data-testid="cycle-detail-back-link" to="/secretary/cycles" className="text-primary">← Back to Cycle Management Dashboard</Link>
+      <Link
+        data-testid="cycle-detail-back-link"
+        to="/secretary/cycles"
+        className="text-primary"
+        onClick={(e) => {
+          if (dirty) (e.preventDefault(), setConfirmDiscard(true));
+        }}
+      >← Back to Cycle Management Dashboard</Link>
       <h1>{isNew ? "Create Cycle" : "Cycle Detail"}</h1>
       {locked && <EditLockBanner />}
       <PageState loading={!isNew && detail.isPending} error={detail.error} testPrefix="cycle-detail">
@@ -121,13 +131,13 @@ export default function CycleDetail() {
               <button type="submit" data-testid="cycle-detail-save-btn" className="btn-primary" disabled={locked || save.isPending}>{save.isPending ? "Saving…" : "Save"}</button>
             )}
             {status === "draft_setup" && (
-              <button type="button" data-testid="cycle-detail-open-applications-btn" className="btn-secondary" disabled={locked || setStatus.isPending} onClick={() => setStatus.mutate("open_for_applications")}>Open applications</button>
+              <button type="button" data-testid="cycle-detail-open-applications-btn" className="btn-secondary" disabled={locked || dirty || setStatus.isPending} onClick={() => setStatus.mutate("open_for_applications")}>Open applications</button>
             )}
             {status === "open_for_applications" && (
-              <button type="button" data-testid="cycle-detail-close-applications-btn" className="btn-secondary" disabled={setStatus.isPending} onClick={() => setStatus.mutate("closed")}>Close applications</button>
+              <button type="button" data-testid="cycle-detail-close-applications-btn" className="btn-secondary" disabled={locked || setStatus.isPending} onClick={() => setStatus.mutate("closed")}>Close applications</button>
             )}
             {status === "closed" && (
-              <button type="button" data-testid="cycle-detail-run-decision-btn" className="btn-primary" disabled={run.isPending} onClick={() => run.mutate()}>Run Decision</button>
+              <button type="button" data-testid="cycle-detail-run-decision-btn" className="btn-primary" disabled={locked || run.isPending} onClick={() => run.mutate()}>Run Decision</button>
             )}
             {(status === "closed" || status === "decision_processing" || status === "results_published") && (
               <Link data-testid="cycle-detail-view-results-link" to={`/secretary/results?cycleId=${cycleId}`} className="btn-secondary">View results</Link>

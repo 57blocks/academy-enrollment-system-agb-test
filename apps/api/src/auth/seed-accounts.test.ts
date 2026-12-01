@@ -58,4 +58,32 @@ describe("seed accounts CLI", () => {
     expect(aborted.stdout + aborted.stderr).toMatch(/line\s*3\b/i); // `[` is line 1, the valid entry line 2, the invalid role line 3
     expect(await prisma.user.count({ where: { email: { in: [`valid-${tag}@seed.example`, `bad-${tag}@seed.example`] } } })).toBe(0); // nothing from that file is written
   });
+
+  it("a null entry, a duplicate id, or an id/email that belongs to another account aborts with a line number and writes nothing", { timeout: 180_000 }, async () => {
+    const tag = uid();
+    const password = `Pw-${uid()}-${uid()}`;
+    const acct = (id: string, email: string, name = "N") => ({ id: id.toUpperCase(), name, email, role: "student", password });
+
+    const withNull = seedCli(writeAccounts([null as unknown as object, acct(`N${tag}`, `n-${tag}@seed.example`)]));
+    expect(withNull.status).not.toBe(0);
+    expect(withNull.stderr).toMatch(/line 2: entry must be an object/);
+    expect(withNull.stderr).not.toMatch(/TypeError/);
+
+    const dupId = seedCli(writeAccounts([acct(`D${tag}`, `d1-${tag}@seed.example`), acct(`D${tag}`, `d2-${tag}@seed.example`)]));
+    expect(dupId.status).not.toBe(0);
+    expect(dupId.stderr).toMatch(/line 3: duplicate id/);
+    expect(await prisma.user.count({ where: { email: { startsWith: `d1-${tag}` } } })).toBe(0);
+
+    const first = seedCli(writeAccounts([acct(`E${tag}`, `e-${tag}@seed.example`)]));
+    expect(first.status, first.stderr).toBe(0);
+    const clash = seedCli(writeAccounts([acct(`F${tag}`, `f-${tag}@seed.example`), acct(`G${tag}`, `e-${tag}@seed.example`)])); // email taken by E…
+    expect(clash.status).not.toBe(0);
+    expect(clash.stderr).toMatch(/line 3: .*different account/);
+    expect(await prisma.user.count({ where: { id: `F${tag}`.toUpperCase() } })).toBe(0);
+
+    // the line comes from the "id" key, not from any other text that happens to contain the id
+    const id = `H${tag}`.toUpperCase();
+    const anchored = seedCli(writeAccounts([{ ...acct(`I${tag}`, `i-${tag}@seed.example`), name: id }, { ...acct(id, `h-${tag}@seed.example`), role: "janitor" }]));
+    expect(anchored.stderr).toMatch(/line 3\b/);
+  });
 });

@@ -50,6 +50,8 @@ export async function saveProfile(actorId: string, studentId: string, raw: unkno
   const body = parseBody(profileSchema, raw);
   await transaction(async (tx) => {
     await assertNotLocked(tx);
+    // Serialise saves for one student so the audit "before" values chain correctly.
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${studentId} FOR UPDATE`;
     const student = await tx.user.findFirst({ where: { id: studentId, role: "student" } });
     if (!student) throw new AppError(404, "NOT_FOUND", COPY.notFound);
     const ids = [...new Set(body.completedDisciplineIds)];

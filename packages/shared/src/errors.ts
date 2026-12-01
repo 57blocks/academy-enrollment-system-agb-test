@@ -39,6 +39,7 @@ export const COPY = {
   disciplineCodeTaken: "A discipline with this code already exists.",
   selfPrerequisite: "A discipline cannot be its own prerequisite.",
   offeringExists: "An offering with this discipline, period, and section already exists.",
+  offeringInUse: "This offering already has applications. Only its seat capacity can be changed.",
   cycleNumberTaken: "This cycle number is already used for this academic period.",
   runFailed: "Decision run failed. No results were changed. Run the decision again.",
   noPermission: "You do not have permission to access this page.",
