@@ -1,0 +1,13 @@
+
+# AGB bookkeeping files: generated locally, kept out of git (see BOOKKEEPING_PATHS in ab-core)
+.ab/events.jsonl
+.ab/attempts.json
+.ab/boot.log
+.ab/run/
+.ab/knowledge-candidates.jsonl
+.ab/knowledge-reviewed.jsonl
+.ab/upload.json
+.claude/settings.local.json
+.ab/mutation.json
+.ab/reports/
+.ab/bin/
