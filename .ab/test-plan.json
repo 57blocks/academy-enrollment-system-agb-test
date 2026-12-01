@@ -1,0 +1,1071 @@
+{
+  "cases": [
+    {
+      "id": "AT-001",
+      "covers": [
+        "AC-001"
+      ],
+      "level": "integration",
+      "title": "Secretary POST /api/disciplines {code CS401, name Distributed Systems, creditValue 4, prerequisiteIds [CS301]} → 201; GET /api/disciplines/:id returns prerequisites [CS301]",
+      "data": [
+        "seed Secretary secretary@example.edu",
+        "disciplines MATH101, CS201 (prereq MATH101), CS301 (prereq CS201)"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-002",
+      "covers": [
+        "AC-002",
+        "AC-043"
+      ],
+      "level": "integration",
+      "title": "Discipline validation: blank code → 400 fieldErrors code “Enter a discipline code.”; creditValue 0 → 400 “Credit value must be a whole number of 1 or more.”; creditValue 1 → 201; nothing stored on 400",
+      "kind": "boundary",
+      "deps": "real"
+    },
+    {
+      "id": "AT-003",
+      "covers": [
+        "AC-003"
+      ],
+      "level": "integration",
+      "title": "POST /api/disciplines with a Student session → 403 FORBIDDEN; with no session → 401; no row created",
+      "kind": "failure",
+      "data": [
+        "seed Student ana@example.edu (S001)"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-004",
+      "covers": [
+        "AC-004"
+      ],
+      "level": "e2e",
+      "title": "Disciplines page with zero disciplines shows disciplines-empty prompting creation, with a link to /secretary/disciplines/new",
+      "backend": "mocked"
+    },
+    {
+      "id": "AT-005",
+      "covers": [
+        "AC-044"
+      ],
+      "level": "integration",
+      "title": "Saving a discipline with code cs201 while CS201 exists → 409 DISCIPLINE_CODE_TAKEN “A discipline with this code already exists.”; code CS202 → 201",
+      "kind": "boundary",
+      "deps": "real"
+    },
+    {
+      "id": "AT-006",
+      "covers": [
+        "AC-045"
+      ],
+      "level": "integration",
+      "title": "PATCH a discipline adding itself to prerequisiteIds → 400 “A discipline cannot be its own prerequisite.”; prerequisites unchanged",
+      "deps": "real"
+    },
+    {
+      "id": "AT-007",
+      "covers": [
+        "AC-068"
+      ],
+      "level": "e2e",
+      "title": "Secretary edits a discipline name then clicks Cancel → app-discard-modal “Discard unsaved changes?”; Keep editing keeps the typed value; app-discard-confirm-btn returns to /secretary/disciplines and the stored name is unchanged",
+      "data": [
+        "seed Secretary secretary@example.edu"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-008",
+      "covers": [
+        "AC-001"
+      ],
+      "level": "e2e",
+      "title": "Secretary signs in, creates discipline CS401 with prerequisite CS301 on /secretary/disciplines/new → app-toast “Discipline saved.” and the list shows CS401 with prerequisite count 1",
+      "data": [
+        "seed Secretary secretary@example.edu"
+      ],
+      "backend": "real",
+      "kind": "scenario"
+    },
+    {
+      "id": "AT-009",
+      "covers": [
+        "AC-005"
+      ],
+      "level": "integration",
+      "title": "POST /api/offerings {CS201, 2026 Fall, section B, seatCapacity 30} → 201 and GET /api/offerings/:offeringId returns the same discipline, period, section and capacity",
+      "deps": "real"
+    },
+    {
+      "id": "AT-010",
+      "covers": [
+        "AC-040"
+      ],
+      "level": "integration",
+      "title": "Seat capacity 0 → 400 “Seat capacity must be a whole number of 1 or more.”; 2.5 → 400 same message; 1 → 201; also rejected when sent straight to the API bypassing the form",
+      "kind": "boundary",
+      "deps": "real"
+    },
+    {
+      "id": "AT-011",
+      "covers": [
+        "AC-046"
+      ],
+      "level": "integration",
+      "title": "Duplicate offering CS201 / 2026 Spring / A → 409 OFFERING_EXISTS “An offering with this discipline, period, and section already exists.”; section B → 201",
+      "data": [
+        "offering CS201-A in 2026 Spring with capacity 2"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-012",
+      "covers": [
+        "AC-006",
+        "AC-007"
+      ],
+      "level": "integration",
+      "title": "Cycle number 0 and 4 → 400 “Cycle number must be 1, 2, or 3.”, 1 and 3 → 201; applicationEndAt equal to start → 400 “Application end must be after application start.”, start + 1 minute → 201",
+      "kind": "boundary",
+      "deps": "real"
+    },
+    {
+      "id": "AT-013",
+      "covers": [
+        "AC-052"
+      ],
+      "level": "integration",
+      "title": "POST a second cycle 1 for 2026 Spring → 409 CYCLE_NUMBER_TAKEN “This cycle number is already used for this academic period.”; cycle 3 for 2026 Spring → 201",
+      "data": [
+        "2026 Spring cycle 1 Results Published: S001 enrolled CS301-A, S002 rejected no_seats_rank_too_low CS301-A, S003 rejected prerequisite_not_completed CS301-A",
+        "2026 Spring cycle 2 Open for Applications"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-014",
+      "covers": [
+        "AC-069"
+      ],
+      "level": "integration",
+      "title": "PATCH /api/cycles/:cycleId on the Open 2026 Spring cycle 2 → 409 CYCLE_NOT_EDITABLE and fields unchanged; PATCH on the Draft 2026 Fall cycle 1 → 200",
+      "kind": "failure",
+      "data": [
+        "2026 Spring cycle 2 Open for Applications",
+        "2026 Fall cycle 1 Draft/Setup with one offering"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-015",
+      "covers": [
+        "AC-078"
+      ],
+      "level": "e2e",
+      "title": "Secretary saves an offering, a cycle and a student profile → app-toast shows “Offering saved.”, “Cycle saved.” and “Student academic data saved.” respectively",
+      "data": [
+        "seed Secretary secretary@example.edu"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-016",
+      "covers": [
+        "AC-063"
+      ],
+      "level": "integration",
+      "title": "PATCH offering seatCapacity 2 → 3 → newest audit entry is seat_capacity_changed with actor SEC001, objectId the offering, before 2, after 3 and summary containing “2 → 3”",
+      "deps": "real"
+    },
+    {
+      "id": "AT-017",
+      "covers": [
+        "AC-008"
+      ],
+      "level": "integration",
+      "title": "PUT S003 profile {completedCredits 60, gradeAverage 7.8, completedDisciplineIds [MATH101]} → reviewStatus complete; audit has completed_credits_changed",
+      "data": [
+        "seed Student clara@example.edu (S003) with needs_secretary_review profile (completed credits missing, grade 7.8, MATH101)"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-018",
+      "covers": [
+        "AC-009"
+      ],
+      "level": "integration",
+      "title": "PUT S001 profile with completedCredits null → reviewStatus needs_secretary_review, and GET decision-readiness of a Closed cycle where S001 applied lists S001 as unresolved",
+      "data": [
+        "2026 Summer cycle 1 Closed with applicants S001, S002 complete and S003 needs_secretary_review"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-019",
+      "covers": [
+        "AC-010",
+        "AC-066"
+      ],
+      "level": "e2e",
+      "title": "Ana on /student/academic-data sees 110 credits, grade 8.4, MATH101 and CS201 and no edit controls; Clara sees academic-data-review-status “Needs Secretary review.”",
+      "data": [
+        "seed Student ana@example.edu (S001) profile 110 / 8.4 / MATH101, CS201",
+        "seed Student clara@example.edu (S003)"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-020",
+      "covers": [
+        "AC-011"
+      ],
+      "level": "integration",
+      "title": "PUT /api/students/S001/academic-profile with a Student session → 403 FORBIDDEN and the profile is unchanged",
+      "kind": "failure",
+      "deps": "real"
+    },
+    {
+      "id": "AT-021",
+      "covers": [
+        "AC-041",
+        "AC-042"
+      ],
+      "level": "integration",
+      "title": "Profile bounds: completedCredits −1 and 10.5 → 400 “Completed credits must be a whole number of 0 or more.”, 0 → 200; gradeAverage −0.1 and 10.01 → 400 “Grade average must be between 0 and 10.”, 0 and 10 → 200",
+      "kind": "boundary",
+      "deps": "real"
+    },
+    {
+      "id": "AT-022",
+      "covers": [
+        "AC-012"
+      ],
+      "level": "integration",
+      "title": "Bruno POST /api/student/applications {CS201-A} in 2026 Spring cycle 2 → 201 status submitted, submittedAt set by the server within 2 s of the request, audit application_submitted",
+      "data": [
+        "seed Student bruno@example.edu (S002)",
+        "2026 Spring cycle 2 Open for Applications",
+        "CS201-A capacity 2 with 1 seat enrolled in cycle 1 (Ana)"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-023",
+      "covers": [
+        "AC-013"
+      ],
+      "level": "integration",
+      "title": "Second POST for the same offering → 409 DUPLICATE_APPLICATION “You already have an active application for this offering.”; exactly one submitted application exists",
+      "deps": "real"
+    },
+    {
+      "id": "AT-024",
+      "covers": [
+        "AC-013"
+      ],
+      "level": "integration",
+      "title": "10 parallel POSTs by one student for one offering → exactly one 201, the rest 409 DUPLICATE_APPLICATION; one submitted row",
+      "kind": "failure",
+      "deps": "real"
+    },
+    {
+      "id": "AT-025",
+      "covers": [
+        "AC-014",
+        "AC-051"
+      ],
+      "level": "integration",
+      "title": "Apply to an offering of a Closed cycle → 409 “Applications are not open for this cycle.”; of a Draft cycle whose dates include today → 409 same; of an Open cycle whose applicationEndAt is yesterday → 201",
+      "kind": "boundary",
+      "data": [
+        "2026 Summer cycle 1 Closed",
+        "a Draft cycle with application window covering today",
+        "an Open cycle with applicationEndAt in the past"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-026",
+      "covers": [
+        "AC-015"
+      ],
+      "level": "e2e",
+      "title": "Student opens /student/offerings when no cycle is Open → available-offerings-empty “No offerings are currently open for applications.”",
+      "backend": "mocked"
+    },
+    {
+      "id": "AT-027",
+      "covers": [
+        "AC-055"
+      ],
+      "level": "integration",
+      "title": "Ana (enrolled in CS301-A by cycle 1) applies to CS301-A in cycle 2 → 409 ALREADY_ENROLLED “You are already enrolled in this offering.”",
+      "data": [
+        "2026 Spring cycle 1 Results Published: S001 enrolled CS301-A, S002 rejected no_seats_rank_too_low CS301-A, S003 rejected prerequisite_not_completed CS301-A"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-028",
+      "covers": [
+        "AC-012"
+      ],
+      "level": "e2e",
+      "title": "Bruno signs in through the Sign In form, opens CS201-A from Available Offerings, clicks offering-detail-apply-btn → status page shows Submitted and the submission timestamp",
+      "kind": "scenario",
+      "data": [
+        "seed Student bruno@example.edu (S002)",
+        "2026 Spring cycle 2 Open for Applications"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-029",
+      "covers": [
+        "AC-016",
+        "AC-072"
+      ],
+      "level": "e2e",
+      "title": "Bruno cancels his submitted CS201-A application → status Canceled and app-toast “Application canceled.”; the Secretary's Audit Log shows application_canceled for it",
+      "data": [
+        "seed Student bruno@example.edu (S002) with a submitted application in 2026 Spring cycle 2 Open for Applications"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-030",
+      "covers": [
+        "AC-017"
+      ],
+      "level": "integration",
+      "title": "Cancel then re-apply to the same offering → a new application id with a later submittedAt; the old application stays canceled",
+      "deps": "real"
+    },
+    {
+      "id": "AT-031",
+      "covers": [
+        "AC-018"
+      ],
+      "level": "integration",
+      "title": "Cancel an application whose cycle is Closed → 409 “Applications are not open for this cycle.”; status unchanged",
+      "kind": "failure",
+      "data": [
+        "2026 Summer cycle 1 Closed with a submitted application by S002"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-032",
+      "covers": [
+        "AC-019"
+      ],
+      "level": "integration",
+      "title": "Cancel an already canceled application → 200 with the same record, canceledAt unchanged, audit entry count unchanged",
+      "deps": "real"
+    },
+    {
+      "id": "AT-033",
+      "covers": [
+        "AC-020"
+      ],
+      "level": "integration",
+      "title": "POST /api/cycles/:id/decision-runs on 2026 Autumn cycle 1 → 202 processing and cycle decision_processing; polling GET /api/decision-runs/:runId reaches completed_unpublished and the cycle is closed again",
+      "data": [
+        "2026 Autumn cycle 1 Closed with only complete applicants, two applicants for a 1-seat offering"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-034",
+      "covers": [
+        "AC-021",
+        "AC-056"
+      ],
+      "level": "integration",
+      "title": "Run on 2026 Summer cycle 1 (S003 unresolved) → 409 UNRESOLVED_ACADEMIC_DATA “Resolve all student academic data before running the decision.” and no run row; a needs-review student without an application does not block; an applicant with no profile blocks",
+      "kind": "failure",
+      "data": [
+        "2026 Summer cycle 1 Closed with applicants S001, S002 complete and S003 needs_secretary_review",
+        "a needs_secretary_review student with no application",
+        "an applicant with no academic profile"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-035",
+      "covers": [
+        "AC-022"
+      ],
+      "level": "unit",
+      "title": "allocate(): two eligible applicants for one seat, 110 vs 90 credits → the 110-credit applicant is enrolled rank 1, the other rejected no_seats_rank_too_low rank 2"
+    },
+    {
+      "id": "AT-036",
+      "covers": [
+        "AC-023"
+      ],
+      "level": "unit",
+      "title": "allocate() tie-breakers: equal credits → higher grade first; equal credits and grade → earlier submittedAt first (1 ms apart); equal timestamp → lower student id first (S001 before S002)",
+      "kind": "boundary"
+    },
+    {
+      "id": "AT-037",
+      "covers": [
+        "AC-024"
+      ],
+      "level": "integration",
+      "title": "POST decision-runs while a run is processing → 409 DECISION_ALREADY_PROCESSING “Decision processing is already in progress.”; two simultaneous POSTs → exactly one 202",
+      "kind": "failure",
+      "deps": "real"
+    },
+    {
+      "id": "AT-038",
+      "covers": [
+        "AC-058"
+      ],
+      "level": "integration",
+      "title": "Engine throws (injected fault) → run failed with failureMessage, cycle closed, edit_locks empty, earlier completed_unpublished results of the cycle unchanged",
+      "kind": "failure",
+      "deps": "real"
+    },
+    {
+      "id": "AT-039",
+      "covers": [
+        "AC-058",
+        "CON-002"
+      ],
+      "level": "integration",
+      "title": "Watchdog with a fake clock: run started 10 min 1 s ago → failed and lock released; started 9 min 59 s ago → still processing (no real waiting)",
+      "kind": "boundary",
+      "deps": "real"
+    },
+    {
+      "id": "AT-040",
+      "covers": [
+        "AC-059"
+      ],
+      "level": "integration",
+      "title": "While edit_locks holds a row, PATCH offering / discipline / cycle and PUT profile → 423 EDIT_LOCKED “Editing is locked while decision processing is in progress.”; after release the same PATCH → 200",
+      "kind": "failure",
+      "deps": "real"
+    },
+    {
+      "id": "AT-041",
+      "covers": [
+        "AC-059"
+      ],
+      "level": "e2e",
+      "title": "Offering edit page while the API reports a processing run → app-edit-lock-banner “Editing is locked while decision processing is in progress.” and inputs disabled",
+      "backend": "mocked"
+    },
+    {
+      "id": "AT-042",
+      "covers": [
+        "AC-061"
+      ],
+      "level": "unit",
+      "title": "allocate(): applicant missing one direct prerequisite → rejected prerequisite_not_completed with rankPosition null, even with the highest credits"
+    },
+    {
+      "id": "AT-043",
+      "covers": [
+        "CON-001"
+      ],
+      "level": "unit",
+      "title": "allocate() on generated 5,000 applications / 100 offerings / 1,000 students: median of 3 single-threaded runs, executed alone, under 5 s on the CI runner",
+      "kind": "volume",
+      "data": [
+        "generated in the test, not seeded"
+      ]
+    },
+    {
+      "id": "AT-044",
+      "covers": [
+        "AC-022",
+        "AC-061"
+      ],
+      "level": "unit",
+      "title": "Property (random inputs): every applicant gets exactly one result; enrolled per offering ≤ availableSeats; output identical under any input order (INV-001)",
+      "kind": "property"
+    },
+    {
+      "id": "AT-045",
+      "covers": [
+        "AC-056"
+      ],
+      "level": "e2e",
+      "title": "Secretary dashboard row for 2026 Summer cycle 1 shows cycles-unresolved-indicator; clicking it opens /secretary/students",
+      "data": [
+        "seed Secretary secretary@example.edu",
+        "2026 Summer cycle 1 Closed with S003 needs_secretary_review"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-046",
+      "covers": [
+        "AC-025",
+        "AC-060"
+      ],
+      "level": "e2e",
+      "title": "Results page: results-publish-results-btn shows “Publish results for this cycle? Published results are final and cannot be changed.”; Cancel leaves Ready to publish; Publish shows “Results published and locked.” and the cycle reads Results Published",
+      "data": [
+        "seed Secretary secretary@example.edu",
+        "2026 Autumn cycle 1 with a completed_unpublished run"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-047",
+      "covers": [
+        "AC-026"
+      ],
+      "level": "integration",
+      "title": "On a Results Published cycle: POST publication and POST decision-runs → 409 RESULTS_LOCKED “Results are already published and locked.”; results unchanged",
+      "kind": "failure",
+      "data": [
+        "2026 Spring cycle 1 Results Published: S001 enrolled CS301-A, S002 rejected no_seats_rank_too_low CS301-A, S003 rejected prerequisite_not_completed CS301-A"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-048",
+      "covers": [
+        "AC-027"
+      ],
+      "level": "integration",
+      "title": "Completed unpublished run → correct seat capacity → rerun completes → results come only from the new run, the old run is overwritten and its result rows deleted",
+      "deps": "real"
+    },
+    {
+      "id": "AT-049",
+      "covers": [
+        "AC-028"
+      ],
+      "level": "integration",
+      "title": "Bruno GET /api/student/applications/<Ana's application id> → 404 and the body contains none of Ana's data; POST its cancellation → 404",
+      "kind": "failure",
+      "data": [
+        "seed Student ana@example.edu (S001)",
+        "seed Student bruno@example.edu (S002)"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-050",
+      "covers": [
+        "AC-057"
+      ],
+      "level": "integration",
+      "title": "GET /api/cycles/:id/results after a run lists per offering enrolled rows with rankPosition, rejected rows with reason, availableSeats and remainingSeats; the student's GET shows status decision_pending",
+      "deps": "real"
+    },
+    {
+      "id": "AT-051",
+      "covers": [
+        "AC-053"
+      ],
+      "level": "integration",
+      "title": "CS201-A capacity 2 with 2 enrolled in published cycle 1 → cycle 2 decision enrolls nobody in CS201-A and rejects its applicants no_seats_rank_too_low; with 1 enrolled, at most 1 enrolled in cycle 2",
+      "kind": "boundary",
+      "data": [
+        "an offering with capacity 2 fully enrolled by a published cycle 1 and applicants in cycle 2"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-052",
+      "covers": [
+        "AC-071"
+      ],
+      "level": "e2e",
+      "title": "Secretary Results page rows offer no cancel action for applications",
+      "backend": "mocked"
+    },
+    {
+      "id": "AT-053",
+      "covers": [
+        "AC-029"
+      ],
+      "level": "e2e",
+      "title": "GET /api/student/applications/:id → Clara's CS301-A has status rejected with reason prerequisite_not_completed (prerequisite not completed); Bruno's has reason no_seats_rank_too_low (no seats / rank too low)",
+      "data": [
+        "seed Student ana@example.edu (S001)",
+        "2026 Spring cycle 1 Results Published: S001 enrolled CS301-A, S002 rejected no_seats_rank_too_low CS301-A, S003 rejected prerequisite_not_completed CS301-A"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-054",
+      "covers": [
+        "AC-030",
+        "AC-031"
+      ],
+      "level": "integration",
+      "title": "GET /api/student/applications/:id → Clara's CS301-A has status rejected with reason prerequisite_not_completed (prerequisite not completed); Bruno's has reason no_seats_rank_too_low (no seats / rank too low)",
+      "data": [
+        "2026 Spring cycle 1 Results Published: S001 enrolled CS301-A, S002 rejected no_seats_rank_too_low CS301-A, S003 rejected prerequisite_not_completed CS301-A",
+        "Bruno's result shows the no seats / rank too low reason; Clara's shows the prerequisite not completed reason"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-055",
+      "covers": [
+        "AC-032"
+      ],
+      "level": "integration",
+      "title": "Bruno, rejected in cycle 1, has no application in cycle 2 until he applies; his POST for CS301-A in cycle 2 → 201",
+      "data": [
+        "2026 Spring cycle 1 Results Published: S001 enrolled CS301-A, S002 rejected no_seats_rank_too_low CS301-A, S003 rejected prerequisite_not_completed CS301-A",
+        "2026 Spring cycle 2 Open for Applications"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-056",
+      "covers": [
+        "AC-033"
+      ],
+      "level": "integration",
+      "title": "GET /api/audit-log → items newest first with timestamp, actor {id, name}, actionType, objectType, objectId, summary; 50 per page",
+      "data": [
+        "more than 50 audit entries"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-057",
+      "covers": [
+        "AC-034"
+      ],
+      "level": "integration",
+      "title": "GET /api/audit-log with a Student session → 403; with no session → 401",
+      "kind": "failure",
+      "deps": "real"
+    },
+    {
+      "id": "AT-058",
+      "covers": [
+        "AC-035",
+        "AC-077"
+      ],
+      "level": "e2e",
+      "title": "Audit Log with zero entries → audit-log-empty “No changes recorded.”",
+      "backend": "mocked"
+    },
+    {
+      "id": "AT-059",
+      "covers": [
+        "AC-062"
+      ],
+      "level": "e2e",
+      "title": "Secretary opens Audit Log → entries render and no export control exists",
+      "data": [
+        "seed Secretary secretary@example.edu"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-060",
+      "covers": [
+        "AC-036"
+      ],
+      "level": "e2e",
+      "title": "Sign In form: Secretary lands on /secretary/cycles, Ana lands on /student/offerings (real form, no dev login shortcut)",
+      "data": [
+        "seed Secretary secretary@example.edu",
+        "seed Student ana@example.edu (S001)"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-061",
+      "covers": [
+        "AC-037"
+      ],
+      "level": "integration",
+      "title": "POST /api/auth/login wrong password → 401 INVALID_CREDENTIALS “Email or password is incorrect.” and no Set-Cookie; inactive account with correct password → same 401",
+      "kind": "failure",
+      "data": [
+        "an inactive student account"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-062",
+      "covers": [
+        "AC-037"
+      ],
+      "level": "integration",
+      "title": "Login limiter: 5 failed attempts for one email in 15 minutes still answer 401; the 6th → 429 RATE_LIMITED; 20 failures from one IP across emails → 429 (window via injected clock)",
+      "kind": "boundary",
+      "deps": "real"
+    },
+    {
+      "id": "AT-063",
+      "covers": [
+        "AC-038"
+      ],
+      "level": "e2e",
+      "title": "No session: opening /secretary/cycles and /student/offerings redirects to /sign-in",
+      "backend": "real"
+    },
+    {
+      "id": "AT-064",
+      "covers": [
+        "AC-038"
+      ],
+      "level": "integration",
+      "title": "Every contract endpoint with auth: required, called without a session cookie → 401 (parameterised over _contracts/api-routes.json)",
+      "kind": "failure",
+      "deps": "real"
+    },
+    {
+      "id": "AT-065",
+      "covers": [
+        "AC-039"
+      ],
+      "level": "e2e",
+      "title": "Ana opens /secretary/disciplines directly → no-permission-message “You do not have permission to access this page.”; no-permission-return-to-home-link leads to /student/offerings",
+      "data": [
+        "seed Student ana@example.edu (S001)"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-066",
+      "covers": [
+        "AC-079"
+      ],
+      "level": "e2e",
+      "title": "Same tab: Ana signs in, signs out with app-sign-out-btn, Secretary signs in, clicks Disciplines in app-nav → the discipline list renders (not No Permission)",
+      "kind": "scenario",
+      "data": [
+        "seed Student ana@example.edu (S001)",
+        "seed Secretary secretary@example.edu"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-067",
+      "covers": [
+        "AC-079"
+      ],
+      "level": "e2e",
+      "title": "app-nav lists exactly Available Offerings, My Applications & Results, My Academic Data for Ana and exactly the six Secretary items for the Secretary",
+      "data": [
+        "seed Student ana@example.edu (S001)",
+        "seed Secretary secretary@example.edu"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-068",
+      "covers": [
+        "AC-080"
+      ],
+      "level": "e2e",
+      "title": "Sign out → Sign In page; browser Back does not restore the page and GET /api/auth/me → 401",
+      "data": [
+        "seed Student ana@example.edu (S001)"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-069",
+      "covers": [
+        "AC-070"
+      ],
+      "level": "e2e",
+      "title": "Data request fails at network level → app-network-error “Connection problem. Check your network and try again.”; app-network-retry-btn refetches; typed form input kept",
+      "kind": "failure",
+      "backend": "mocked"
+    },
+    {
+      "id": "AT-070",
+      "covers": [
+        "AC-074"
+      ],
+      "level": "e2e",
+      "title": "Student Academic Data with 55 students → 50 students-row on page 1, app-pagination to page 2 shows 5 rows and the URL has ?page=2",
+      "kind": "boundary",
+      "data": [
+        "seed Secretary secretary@example.edu",
+        "55 students (S001–S055)"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-071",
+      "covers": [
+        "AC-074"
+      ],
+      "level": "integration",
+      "title": "Paging GET /api/audit-log through every page of 3,000 entries collects exactly total items with no duplicates; pageSize=500 is capped at 50",
+      "kind": "volume",
+      "data": [
+        "3,000 audit entries (db:volume)"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-072",
+      "covers": [
+        "AC-047"
+      ],
+      "level": "e2e",
+      "title": "Secretary opens 2026 Fall cycle 1 (Draft, one offering) with cycle-detail-open-applications-btn → cycle-detail-status Open for Applications and the dashboard row shows “Open”",
+      "data": [
+        "seed Secretary secretary@example.edu",
+        "2026 Fall cycle 1 Draft/Setup with one offering"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-073",
+      "covers": [
+        "AC-048",
+        "AC-049"
+      ],
+      "level": "integration",
+      "title": "Open 2027 Spring cycle 1 (no offerings) → 409 “Add at least one offering for this period before opening the cycle.”; open a Draft cycle 2 whose cycle 1 is Closed → 409 “The previous cycle must publish results before this cycle can open.”",
+      "kind": "failure",
+      "data": [
+        "2027 Spring cycle 1 Draft/Setup with no offerings",
+        "a Draft cycle 2 of 2026 Summer (cycle 1 Closed)"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-074",
+      "covers": [
+        "AC-050"
+      ],
+      "level": "integration",
+      "title": "Close 2026 Spring cycle 2 → its submitted applications are reported as decision_pending by GET /api/student/applications",
+      "data": [
+        "2026 Spring cycle 2 Open for Applications"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-075",
+      "covers": [
+        "AC-054",
+        "AC-073"
+      ],
+      "level": "integration",
+      "title": "availableSeats: capacity 1 / 1 enrolled earlier → offering not in GET /api/student/offerings; capacity 2 / 1 enrolled → listed; capacity lowered to 1 with 2 enrolled → save 200, availableSeats 0, published results unchanged",
+      "kind": "boundary",
+      "data": [
+        "CS301-A capacity 1 filled in cycle 1",
+        "CS201-A capacity 2 with 1 enrolled in cycle 1"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-076",
+      "covers": [
+        "AC-064"
+      ],
+      "level": "integration",
+      "title": "Responses of GET /api/student/offerings, /api/student/offerings/:id and /api/student/applications contain no seat counts and no rank fields",
+      "deps": "real"
+    },
+    {
+      "id": "AT-077",
+      "covers": [
+        "AC-065",
+        "AC-075"
+      ],
+      "level": "e2e",
+      "title": "Bruno's list shows his canceled and submitted applications newest first, canceled marked Canceled; a student with none sees applications-empty “You have not applied to any offerings yet.” linking to Available Offerings",
+      "data": [
+        "seed Student bruno@example.edu (S002) with one canceled and one submitted application",
+        "a student with no applications"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-078",
+      "covers": [
+        "AC-067"
+      ],
+      "level": "e2e",
+      "title": "Discipline, offering, cycle and student academic pages show no delete action",
+      "data": [
+        "seed Secretary secretary@example.edu"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-079",
+      "covers": [
+        "AC-076"
+      ],
+      "level": "e2e",
+      "title": "Dashboard with zero cycles → cycles-empty “No cycles yet. Create a cycle to start enrollment setup.” with cycles-create-cycle-btn",
+      "backend": "mocked"
+    },
+    {
+      "id": "AT-080",
+      "covers": [
+        "AC-047",
+        "AC-050"
+      ],
+      "level": "unit",
+      "title": "Property: random action sequences through the state machines only reach transitions in the tables — cycle draft_setup, open_for_applications, closed, decision_processing, results_published; application submitted, canceled, decision_pending, enrolled, rejected; run processing, completed_unpublished, failed, overwritten, published; profile complete, needs_secretary_review (INV-002)",
+      "kind": "property"
+    },
+    {
+      "id": "AT-081",
+      "covers": [
+        "AC-002",
+        "AC-040",
+        "AC-041"
+      ],
+      "level": "integration",
+      "title": "Fuzz each write endpoint (disciplines, offerings, cycles, academic profile, applications) with schema-generated invalid bodies (wrong types, missing fields, 10k-char strings, negatives, NaN) → 400 with fieldErrors, never 500, and row counts unchanged",
+      "kind": "fuzz",
+      "deps": "real"
+    },
+    {
+      "id": "AT-082",
+      "covers": [
+        "AC-059"
+      ],
+      "level": "integration",
+      "title": "Concurrency, lock × setup write: start a run ∥ PATCH offering seat capacity, Math.min(20, Number(process.env.TEST_ROUNDS) || 20) rounds → in every round the PATCH either commits before the lock or gets 423; no capacity change commits while the run is processing",
+      "kind": "failure",
+      "data": [
+        "pair: decision run start × offering capacity edit"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-083",
+      "covers": [
+        "AC-014"
+      ],
+      "level": "integration",
+      "title": "Concurrency, closed cycle × apply: close the cycle ∥ POST application, Math.min(20, Number(process.env.TEST_ROUNDS) || 20) rounds → no application is created after the cycle became closed",
+      "kind": "failure",
+      "data": [
+        "pair: cycle close × application submit"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-084",
+      "covers": [
+        "AC-026"
+      ],
+      "level": "integration",
+      "title": "Concurrency, publish × rerun on the same cycle, Math.min(20, Number(process.env.TEST_ROUNDS) || 20) rounds → never both a published cycle and a processing run; the loser gets 409",
+      "kind": "failure",
+      "data": [
+        "pair: publication × decision rerun"
+      ],
+      "deps": "real"
+    },
+    {
+      "id": "AT-085",
+      "covers": [
+        "AC-005",
+        "AC-078",
+        "AC-008",
+        "AC-047",
+        "AC-016",
+        "AC-017",
+        "AC-065",
+        "AC-020",
+        "AC-057",
+        "AC-025",
+        "AC-029",
+        "AC-033",
+        "AC-063"
+      ],
+      "level": "e2e",
+      "title": "Full cycle through the UI, own data: Secretary creates a discipline and an offering (“Offering saved.”), raises its capacity 1 → 2, creates and opens a cycle; completes a student's academic profile; the student applies, cancels and re-applies (list shows Canceled and Submitted); Secretary closes the cycle, runs the decision, sees enrolled rows with rank on Results, publishes; the student sees Enrolled; Audit Log shows the capacity change “1 → 2”, the cancel and the publication",
+      "kind": "scenario",
+      "data": [
+        "seed Secretary secretary@example.edu",
+        "seed Student ana@example.edu (S001)"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-086",
+      "covers": [
+        "AC-058",
+        "CON-002"
+      ],
+      "level": "integration",
+      "title": "Restart recovery: a run left processing 11 minutes ago with the edit lock held → on API startup the run is failed, the lock released and the cycle closed",
+      "kind": "failure",
+      "deps": "real"
+    },
+    {
+      "id": "AT-087",
+      "covers": [
+        "AC-001"
+      ],
+      "level": "e2e",
+      "title": "Prerequisite picker with 55 disciplines lists all 55 (more than one API page)",
+      "kind": "boundary",
+      "data": [
+        "55 disciplines"
+      ],
+      "backend": "real"
+    },
+    {
+      "id": "AT-088",
+      "covers": [
+        "AC-036"
+      ],
+      "level": "integration",
+      "title": "Login sets cookie session httpOnly, SameSite=Lax (Secure when SESSION_COOKIE_SECURE=true); sessions table stores only the sha256 of the token; session older than 12 h → 401",
+      "deps": "real"
+    },
+    {
+      "id": "AT-089",
+      "covers": [],
+      "level": "integration",
+      "title": "Security headers and CSRF: responses carry X-Content-Type-Options nosniff and frame-ancestors 'none'; a POST with a foreign Origin → 403 (DEC-014)",
+      "deps": "real"
+    },
+    {
+      "id": "AT-090",
+      "covers": [],
+      "level": "integration",
+      "title": "GET /health → 200 {status: ok} without a session; with the database stopped → 503 {status: degraded}",
+      "deps": "real"
+    },
+    {
+      "id": "AT-091",
+      "covers": [],
+      "level": "integration",
+      "title": "pnpm db:fresh run twice exits 0 both times and prints one sign-in line per role; seed contains every cycle, application, run and profile status listed in the state machines",
+      "deps": "real"
+    },
+    {
+      "id": "AT-092",
+      "covers": [],
+      "level": "integration",
+      "title": "pnpm --filter api seed seed/accounts.example.json creates accounts that can sign in; a second run reports created 0; an invalid role line aborts with its line number",
+      "deps": "real"
+    },
+    {
+      "id": "AT-093",
+      "covers": [],
+      "level": "e2e",
+      "title": "Global Playwright fixture fails any test that logs a console error",
+      "backend": "real"
+    }
+  ]
+}

@@ -82,7 +82,8 @@
             "Given the db container is up and a root .env exists, when `pnpm test:all` runs, then typecheck, vitest and playwright run in that order and exit 0",
             "Vitest setup loads the root .env itself; running `pnpm test` without exporting variables does not fall back to localhost defaults",
             "Given the database is not reachable, when tests start, then they fail once with the message “Database not reachable — run `docker compose up -d db` first.” instead of a wall of connection errors",
-            "A Playwright smoke spec opens the web app root and asserts the page loads"
+            "A Playwright smoke spec opens the web app root and asserts the page loads",
+            "A global Playwright fixture fails any e2e test that logs a console error (AT-093)"
           ],
           "files": {
             "creates": [
@@ -113,7 +114,8 @@
           "acceptanceCriteria": [
             "Unit tests prove every transition listed in the PRD state tables is allowed and any other (e.g. results_published → closed, canceled → submitted) throws",
             "effectiveStatus() returns `decision_pending` for a submitted application whose cycle is closed or decision_processing, and the stored status otherwise (DEC-018)",
-            "Given a handler throws a domain error with code DUPLICATE_APPLICATION, when the API responds, then the body is exactly `{ code, message }` with the PRD copy and the status is 409; an unexpected error yields 500 without a stack trace"
+            "Given a handler throws a domain error with code DUPLICATE_APPLICATION, when the API responds, then the body is exactly `{ code, message }` with the PRD copy and the status is 409; an unexpected error yields 500 without a stack trace",
+            "A property test drives random action sequences through every state machine and only table transitions occur (AT-080)"
           ],
           "files": {
             "creates": [
@@ -147,7 +149,8 @@
             "Given a row in edit_locks, when assertNotLocked runs, then it throws 423 EDIT_LOCKED with message “Editing is locked while decision processing is in progress.”; with no row it passes",
             "parsePage({ pageSize: 500 }) yields pageSize 50; page defaults to 1; a non-numeric page yields 400 with fieldErrors on page",
             "Integration test: the guard and the protected write run in one transaction (a lock inserted mid-transaction is respected)",
-            "A POST with a foreign Origin header answers 403; every response carries X-Content-Type-Options nosniff and frame-ancestors 'none'"
+            "A POST with a foreign Origin header answers 403; every response carries X-Content-Type-Options nosniff and frame-ancestors 'none'",
+            "Security headers and foreign-Origin rejection are covered by an integration test (AT-089)"
           ],
           "files": {
             "creates": [
@@ -228,7 +231,7 @@
         },
         {
           "id": "T-008",
-          "title": "db:fresh seeds fixed accounts and edge-complete data",
+          "title": "db:fresh and db:volume seed fixed accounts, edge-complete and volume data",
           "role": "backend",
           "description": "Root `db:fresh` resets the database, applies migrations and seeds: the PRD sample users (SEC001 Marta Silva secretary@example.edu; S001 Ana Costa, S002 Bruno Lima, S003 Clara Rocha) plus S004–S055 so student lists exceed one page; disciplines MATH101/CS201/CS301 with the PRD prerequisites; offerings and cycles in every cycle status; profiles complete and needs_secretary_review; applications submitted/canceled/enrolled/rejected; > 50 audit entries. Passwords come from DEV_SEED_PASSWORD. Also configures .abrc.json `report.login` for the Secretary account.",
           "dependsOn": [
@@ -243,7 +246,10 @@
             "Given the db container is up, when `pnpm db:fresh` runs twice in a row, then both runs exit 0 and print one line per role: `secretary  secretary@example.edu  <DEV_SEED_PASSWORD>` and `student  ana@example.edu  <DEV_SEED_PASSWORD>`",
             "Seed contains: period 2026 Spring cycle 1 Results Published (S001 enrolled in CS301-A, S002 rejected no_seats_rank_too_low in CS301-A, S003 rejected prerequisite_not_completed in CS301-A) and cycle 2 Open for Applications; period 2026 Summer cycle 1 Closed with applicants S001, S002 (complete) and S003 (needs_secretary_review); period 2026 Autumn cycle 1 Closed with only complete applicants; period 2026 Fall cycle 1 Draft/Setup with one offering; period 2027 Spring cycle 1 Draft/Setup with no offerings",
             "Every data need listed in `.ab/test-plan.json` case `data` fields is present in the seed (re-checked after the test-plan stage)",
-            ".abrc.json `report.login` signs in through /sign-in with the seed Secretary credentials"
+            ".abrc.json `report.login` signs in through /sign-in with the seed Secretary credentials",
+            "Given db:fresh has run, when `pnpm db:volume` runs twice, then both exit 0, it adds 3,000 audit entries and 2,000 applications without duplicating fixed records, and prints the row count of audit_log_entries and applications",
+            "Seed also contains 55 students (S001–S055) and 55 disciplines, an inactive student account, a needs_secretary_review student with no application, and an applicant with no academic profile in a Closed cycle used only by tests",
+            "db:fresh idempotence and status coverage are asserted by an integration test (AT-091)"
           ],
           "files": {
             "creates": [
@@ -274,7 +280,8 @@
             "Given an empty database, when `pnpm --filter api exec prisma migrate deploy` runs, then all 13 tables from _contracts/schema.prisma exist",
             "Integration test querying pg_indexes finds ux_applications_active (WHERE status = 'submitted') and ux_decision_runs_processing (WHERE status = 'processing')",
             "Inserting two submitted applications for the same student, offering and cycle fails with a unique violation; a submitted plus a canceled one succeeds",
-            "`GET /health` returns 503 when the Prisma client cannot reach the database"
+            "`GET /health` returns 503 when the Prisma client cannot reach the database",
+            "Health probe returns 200 with the database up and 503 with it stopped (AT-090)"
           ],
           "files": {
             "creates": [
@@ -419,7 +426,8 @@
             "Given seed/accounts.example.json, when `pnpm --filter api seed seed/accounts.example.json` runs, then each account can sign in with its initial password and the command prints `created N, skipped M` without printing passwords",
             "Running the same file twice creates nothing the second time (`created 0`)",
             "A file entry with an invalid role or duplicate email in the same file is rejected with the line number and nothing from that file is written",
-            "`seed/accounts.json` is listed in .gitignore"
+            "`seed/accounts.json` is listed in .gitignore",
+            "The seed-file import behaviour is covered by an integration test (AT-092)"
           ],
           "files": {
             "creates": [
@@ -938,7 +946,8 @@
             "Given seed Student `bruno@example.edu` (S002) and open cycle 2, when Apply is clicked on CS201-A, then the Application Confirmation/Status page shows status Submitted and the server timestamp (AC-012)",
             "Given that active application, when Apply is clicked again (or POST repeated), then no second application exists and `offering-detail-error` shows “You already have an active application for this offering.” (AC-013)",
             "Given a Closed cycle, or a Draft cycle whose dates include today, when a student applies via the API, then it answers 409 with “Applications are not open for this cycle.”; an Open cycle past its application_end_at still accepts (AC-014, AC-051)",
-            "Given seed Student `ana@example.edu` (S001) enrolled in CS301-A by cycle 1, when she applies to CS301-A in cycle 2, then it is refused with “You are already enrolled in this offering.” (AC-055)"
+            "Given seed Student `ana@example.edu` (S001) enrolled in CS301-A by cycle 1, when she applies to CS301-A in cycle 2, then it is refused with “You are already enrolled in this offering.” (AC-055)",
+            "A schema-driven fuzz test over every write endpoint built so far (disciplines, offerings, cycles, academic profile, applications) gets 400 with fieldErrors and never 500 (AT-081)"
           ],
           "files": {
             "creates": [
@@ -1181,7 +1190,8 @@
             "Given seed 2026 Spring cycle 1 published, when seed Student `ana@example.edu` (S001) opens My Applications & Results, then her CS301-A application shows Enrolled (AC-029)",
             "Given seed Student `clara@example.edu` (S003)'s CS301-A result, when she opens it, then `application-confirmation-status-reason` shows the prerequisite-not-completed reason; seed Student `bruno@example.edu` (S002)'s shows the no seats / rank too low reason (AC-030, AC-031)",
             "Given seed Student `bruno@example.edu` (S002) rejected in cycle 1, when cycle 2 is open, then he is not carried over and can apply to CS301-A again manually (AC-032)",
-            "Given seed Student `bruno@example.edu` (S002), when he opens `/student/applications/<Ana's application id>` or calls its API, then he gets the No Permission page / 404 (AC-028)"
+            "Given seed Student `bruno@example.edu` (S002), when he opens `/student/applications/<Ana's application id>` or calls its API, then he gets the No Permission page / 404 (AC-028)",
+            "A parameterised test over every auth-required endpoint in _contracts/api-routes.json asserts 401 without a session (AT-064)"
           ],
           "files": {
             "creates": [],
