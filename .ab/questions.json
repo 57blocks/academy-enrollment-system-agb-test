@@ -1,0 +1,706 @@
+{
+  "questions": [
+    {
+      "id": "Q-001",
+      "question": "Applicants with unresolved academic data: does Run Decision get blocked or does it exclude them and proceed?\n· §Feature List F007: \"System checks prerequisites, excludes unresolved data, ranks eligible students\"; eligibility_result enum includes academic_data_unresolved\n· F004 / US006 AC2 / EH001 / Profile state transitions / Partial success row: the run is blocked with \"Resolve all student academic data before running the decision.\"\n① Block the run (recommended — five places agree, plus the metric '0 published results with unresolved academic data')\n② Exclude and proceed\n③ Not now",
+      "conflict": true,
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Feature List",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md §Feature List F007 vs F004, §US006, §EH001, §Student Academic Profile State Transitions",
+      "cost": "Choosing wrong either publishes results that skip students or invents a result reason the PRD never defines",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answer": "① Block the run: Run Decision is refused with \"Resolve all student academic data before running the decision.\" while any applicant in the cycle has needs_secretary_review data.",
+      "answeredBy": "Diogo Silveira",
+      "answeredAt": "2026-12-01",
+      "overrides": [
+        {
+          "source": "docs/PRD.source.md §Feature List F007 Description: \"excludes unresolved data\"",
+          "dependents": [
+            "§Entity: Student Application eligibility_result enum value academic_data_unresolved — never produced by a completed run; the run is blocked instead",
+            "§Sample Data Applications A003 expected_result \"blocked before decision due to unresolved academic data\" — consistent with blocking, no change"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q-002",
+      "question": "MVP sign-in and account setup: seeded accounts with email/password, Secretary-created student accounts, or self-registration? (Open Question 1)",
+      "kind": "scope",
+      "audience": "product",
+      "sourceRef": "§Open Questions",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md §Open Questions 1, §P0 Open-Item Blocker Table 'Login/account setup method', F001 Notes",
+      "cost": "Authentication scope may expand unexpectedly",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answer": "Seeded accounts + email/password sign-in: Student and Secretary accounts are loaded by a seed/import script; no self-registration, no password reset, no account-management UI. Recommended as the smallest scope that keeps student data private.",
+      "answeredBy": "Diogo Silveira",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-003",
+      "question": "How do cycles open and close: Secretary manual (dates informational), fully automatic by dates, or manual open + automatic close?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Cycle State Transitions",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md §Cycle State Transitions (Open→Closed 'System/Secretary: To be confirmed'), §P0 Open-Item Blocker Table 'Cycle close/open trigger details', §Suggested Follow-up Questions 4",
+      "cost": "Automatic transitions need a scheduler and change the state machine",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answer": "Manual: the Secretary opens and closes each cycle; application_start_at/application_end_at are displayed but informational; students can apply/cancel only while status is Open for Applications. (PRD's stated prototype default.)",
+      "answeredBy": "Diogo Silveira",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-004",
+      "question": "How do cycles relate to offerings (linked_offering_ids undefined) and how do cycles 1–3 sequence?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Entity: Enrollment Cycle",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md §Entity: Enrollment Cycle linked_offering_ids, F003 Notes",
+      "cost": "Changes the data model and remaining-seat computation",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "answeredAt": "2026-12-01",
+      "answer": "Period-wide, sequential: a cycle covers every offering in its academic period; at most cycles 1–3 per period, cycle_number unique within the period; cycle N can open only after cycle N−1 of the same period is Results Published; an offering's available seats in a cycle = seat_capacity minus students enrolled in it by earlier published cycles of the period."
+    },
+    {
+      "id": "Q-005",
+      "question": "Pilot dataset scale for the 'decision run under 5 minutes' target (students, offerings, applications per cycle)?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Open Questions",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md §Open Questions 2, §Metrics 'Pilot dataset scale: To be confirmed'",
+      "cost": "Performance target cannot be validated",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "provisional": true,
+      "answeredBy": "Diogo Silveira",
+      "answeredAt": "2026-12-01",
+      "answer": "Up to ~1,000 students, ~100 offerings, ~5,000 applications per cycle — placeholder sized for demo + small pilot, to be revised when the client confirms."
+    },
+    {
+      "id": "Q-006",
+      "question": "There is no prototype / Figma / design source. Where does the UI come from?",
+      "kind": "asset",
+      "audience": "product",
+      "sourceRef": "§Page Map and Information Architecture (Required)",
+      "blocks": [
+        "tasks"
+      ],
+      "source": "repo has no prototype or design files; docs/PRD.source.md §Page Map",
+      "cost": "Without a design source, layout is implementer-defined",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "rule": "design-source-missing",
+      "answeredBy": "Diogo Silveira",
+      "answeredAt": "2026-12-01",
+      "answer": "No design source exists: UI is derived from the PRD page map and page responsibilities; layout and visuals are decided by the implementer."
+    },
+    {
+      "id": "Q-007",
+      "question": "Which profiles block Run Decision: any student profile, or only applicants of that cycle?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§EH001: Unresolved academic data before decision",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md F004 vs US006/EH001 wording",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Only students with an active (submitted/decision_pending) application in the cycle being decided; an applicant with no academic profile counts as unresolved · PRD mostly says 'applicants' · US006 AC2, EH001, Profile state table 'in applicant set'",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-008",
+      "question": "What is the cycle status after a decision run completes?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Cycle State Transitions",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md §Cycle State Transitions",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Cycle returns to Closed, with the run in completed_unpublished; Publish and Rerun are both done from Closed · PRD's own first choice · §Cycle State Transitions row 'Closed with completed unpublished run / To be confirmed'",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-009",
+      "question": "Can a student already enrolled in an offering (earlier published cycle) apply to it again in a later cycle?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Core Flow",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md F003 Notes, F009 Notes (gap)",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "No: blocked with “You are already enrolled in this offering.” · keeps 'only remaining seats go to cycle 2' consistent · PRD silent",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-010",
+      "question": "Is zero seat capacity valid?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Open Questions",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md §Open Questions 4, blocker table",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "No: seat capacity must be a whole number ≥ 1; error “Seat capacity must be a whole number of 1 or more.” · PRD blocker-table default · §P0 Open-Item Blocker Table 'Zero-seat offering validity'",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-011",
+      "question": "Valid numeric ranges for completed credits, grade average, credit value?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Open Questions",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md §Open Questions 3, blocker table 'Numeric validation ranges'",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "completed_credits: whole number ≥ 0 (“Completed credits must be a whole number of 0 or more.”); grade_average: 0–10, up to 2 decimals (“Grade average must be between 0 and 10.”); credit_value: whole number ≥ 1 (“Credit value must be a whole number of 1 or more.”) · PRD blocker-table default (non-negative credits, grade 0–10); samples use a 0–10 scale",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-012",
+      "question": "Discipline code uniqueness and prerequisite rules?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Entity: Discipline",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md §Entity: Discipline code",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Code unique case-insensitively (“A discipline with this code already exists.”); a discipline cannot list itself as prerequisite (“A discipline cannot be its own prerequisite.”); eligibility checks only the discipline's direct prerequisite list · convention · §Entity: Discipline 'uniqueness To be confirmed'",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-013",
+      "question": "Offering uniqueness?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Entity: Offering",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md §Entity: Offering",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Discipline + academic period + section code must be unique (“An offering with this discipline, period, and section already exists.”) · convention · PRD silent",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-014",
+      "question": "Delete actions for disciplines, offerings, cycles, academic profiles?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Delete",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md §Delete, §Open Questions 5",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "None in MVP; only student application cancellation exists · PRD blocker-table default 'Hide delete actions'",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-015",
+      "question": "Do students see remaining seats or rank position?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Open Questions",
+      "blocks": [
+        "tasks"
+      ],
+      "source": "docs/PRD.source.md §Open Questions 6, blocker table",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "No: students see their result and reason only · PRD blocker-table default",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-016",
+      "question": "Audit log export?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Out of Scope",
+      "blocks": [
+        "tasks"
+      ],
+      "source": "docs/PRD.source.md §Out of Scope, §Open Questions 8",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Out of scope for MVP; in-product view only · PRD Out of Scope + blocker-table default",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-017",
+      "question": "Search/filter and paging on lists?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§List Page",
+      "blocks": [
+        "tasks"
+      ],
+      "source": "docs/PRD.source.md §List Page 'Whether search/filter is supported'",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "No search/filter in MVP; Results page shows one cycle at a time (opened from Cycle Detail or a cycle selector) grouped by offering; long lists paginate at 50 rows · convention · PRD 'To be confirmed'",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-018",
+      "question": "Decision run failure/timeout behavior?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§EH007: Decision run timeout/failure",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md EH007, US006 AC6, blocker table",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Run → failed (retained); cycle returns to Closed; edits unlocked; no results changed; Secretary may run again. A run not completed within 10 minutes is marked failed. Banner: “Decision run failed. No results were changed. Run the decision again.” · PRD blocker-table default 'failed processing state with Retry'",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-019",
+      "question": "Scope and copy of the edit lock during Decision Processing?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§EH002: Attempt to edit during Decision Processing",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md EH002",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "All setup and preload edits (disciplines, offerings, cycles, academic profiles) are locked while any decision run is processing; fields disabled with banner “Editing is locked while decision processing is in progress.” · EH002 'User feedback: To be confirmed'",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-020",
+      "question": "Does My Applications & Results show canceled applications and past cycles?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Application Lifecycle",
+      "blocks": [
+        "tasks"
+      ],
+      "source": "docs/PRD.source.md §Application Lifecycle",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Yes: all of the student's applications from all cycles, newest first, canceled ones with status Canceled · Application Lifecycle 'My Applications & Results: To be confirmed'",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-021",
+      "question": "Student actions on My Academic Data?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Student Page Map",
+      "blocks": [
+        "tasks"
+      ],
+      "source": "docs/PRD.source.md §Student Page Map My Academic Data 'likely read-only'",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Read-only; incomplete data shows “Needs Secretary review.” · consistent with permission matrix 'Edit academic data: Not allowed'",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-022",
+      "question": "Discipline/offering status fields and which offerings students see?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Entity: Offering",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md §Entity: Discipline/Offering status",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "No discipline/offering status in MVP (fields marked To be confirmed are dropped). Available Offerings lists the offerings of the open cycle's academic period that still have seats available in that cycle · PRD 'status: To be confirmed'",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-023",
+      "question": "Copy marked 'Copy To be confirmed'?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Key Action Feedback and Page Navigation (Required)",
+      "blocks": [
+        "tasks"
+      ],
+      "source": "docs/PRD.source.md §Key Action Feedback, §Exceptions table",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Use the PRD draft copy as final: “Discipline saved.”, “Offering saved.”, “Cycle saved.”, “Results published and locked.”, “No offerings are currently open for applications.”, “Saving…”, “You do not have permission to access this page.”; cancel success toast “Application canceled.” · PRD drafts",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-024",
+      "question": "Publication confirmation?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Decision Run State Transitions",
+      "blocks": [
+        "tasks"
+      ],
+      "source": "docs/PRD.source.md §Decision Run State Transitions",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Publish opens a confirmation: “Publish results for this cycle? Published results are final and cannot be changed.” with Publish / Cancel · PRD 'Secretary confirms publication'",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-025",
+      "question": "Cancel on an edit form with unsaved changes?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Edit Page",
+      "blocks": [
+        "tasks"
+      ],
+      "source": "docs/PRD.source.md §Edit Page 'Cancel behavior'",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Ask “Discard unsaved changes?” (Discard / Keep editing) before leaving · PRD assumption",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-026",
+      "question": "decision_action_date field?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Entity: Enrollment Cycle",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md §Entity: Enrollment Cycle",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Optional planned decision date, informational, shown to Secretary only · PRD 'To be confirmed'",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-027",
+      "question": "Can the Secretary cancel a student's application?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Roles and Permission Matrix (Required)",
+      "blocks": [
+        "tasks"
+      ],
+      "source": "docs/PRD.source.md permission matrix 'Cancel own application'",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "No; Secretary views applications only · PRD permission default 'view-only'",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-028",
+      "question": "Navigation pattern and landing pages?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Navigation Skeleton and Default Landing Page",
+      "blocks": [
+        "tasks"
+      ],
+      "source": "docs/PRD.source.md §Navigation Skeleton, §Open Questions 7",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Top navigation on desktop, collapsed menu on mobile; after sign-in Students land on Available Offerings, Secretary on Cycle Management Dashboard; header shows user name + Sign out · PRD prototype default",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-029",
+      "question": "Preconditions for opening a cycle?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Cycle State Transitions",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md §Cycle State Transitions",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "A Draft cycle can be opened only if its period has ≥ 1 offering (“Add at least one offering for this period before opening the cycle.”) and, for cycle 2–3, the previous cycle of the period is Results Published (“The previous cycle must publish results before this cycle can open.”) · follows Q-004 · §Cycle State Transitions 'Required setup complete: To be confirmed'",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-030",
+      "question": "When can a cycle's fields be edited?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Secretary Page Map",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md §Secretary Page Map Cycle Detail",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Only in Draft/Setup; afterwards only status actions are available · convention · PRD 'Edit while allowed'",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-031",
+      "question": "Audit before/after values?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Entity: Audit Log Entry",
+      "blocks": [
+        "tasks"
+      ],
+      "source": "docs/PRD.source.md §Entity: Audit Log Entry",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Stored for change events and shown as a before → after summary; entries are immutable, newest first · PRD 'To be confirmed'",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-032",
+      "question": "Sign-in error behavior (follows Q-002)?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Multi-platform and Back-office Split (Required when applicable)",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md §Entity: User account_status; Q-002",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Wrong email/password or inactive account: “Email or password is incorrect.”; unauthenticated users are sent to Sign in · convention",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-033",
+      "question": "Seat capacity reduced below seats already enrolled in earlier cycles?",
+      "kind": "decision",
+      "audience": "product",
+      "sourceRef": "§Entity: Offering",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md §Entity: Offering seat_capacity",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Client product owner",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Allowed; available seats for later cycles floor at 0 (published results unchanged) · PRD silent",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-034",
+      "question": "Browser and responsive baseline?",
+      "kind": "decision",
+      "audience": "tech",
+      "sourceRef": "§Platform Support and Device Capabilities (Required)",
+      "blocks": [
+        "arch"
+      ],
+      "source": "docs/PRD.source.md §Platform Support 'To be confirmed'",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Our architect",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Latest 2 versions of Chrome, Edge, Firefox, Safari (desktop); iOS Safari 16+ and current Chrome Android; layouts 360 px–1920 px wide · convention",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-035",
+      "question": "Accessibility baseline?",
+      "kind": "decision",
+      "audience": "tech",
+      "sourceRef": "§NFR",
+      "blocks": [
+        "tasks"
+      ],
+      "source": "docs/PRD.source.md §NFR Accessibility 'To be confirmed'",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Our architect",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Labelled form fields, keyboard-operable controls, visible focus, sufficient contrast; no formal WCAG audit · convention",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-036",
+      "question": "Network error / offline behavior?",
+      "kind": "decision",
+      "audience": "tech",
+      "sourceRef": "§Exceptions, Empty States, Loading States, and Recovery Paths (Required)",
+      "blocks": [
+        "tasks"
+      ],
+      "source": "docs/PRD.source.md §Exceptions 'No network/offline'",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Our architect",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "answer": "Banner “Connection problem. Check your network and try again.” with Retry; form inputs kept · convention",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-037",
+      "question": "Which knowledge vertical does this project belong to? (corpus: fintech, or none)",
+      "kind": "decision",
+      "audience": "tech",
+      "sourceRef": "§Overview",
+      "blocks": [
+        "code"
+      ],
+      "source": "ab-knowledge corpus_status: only 'fintech'",
+      "cost": "Small; reversible by config/copy change",
+      "owner": "Our architect",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "via": "ai-triage",
+      "rule": "vertical-undeclared",
+      "answer": "none — university enrollment is not fintech; a wrong vertical injects plausible but wrong constraints",
+      "answeredAt": "2026-12-01"
+    },
+    {
+      "id": "Q-038",
+      "question": "Project tier (scale): small or large?",
+      "kind": "decision",
+      "audience": "tech",
+      "sourceRef": "§Overview",
+      "blocks": [],
+      "source": "agb scale",
+      "cost": "Wrong tier fragments the code stage or overflows the context",
+      "owner": "Our architect",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "answeredAt": "2026-12-01",
+      "answer": "small — ~23k tokens of source vs 80k reference line; source and code fit one session"
+    },
+    {
+      "id": "Q-900",
+      "question": "Third-party skills: only claude-user/find-skills (skill discovery helper, 5.3 KB) is installed; it is unrelated to an enrollment web app. Use it?\nNot proposed: find-skills (not related to the product)\n1) Don't use (recommended) 2) Use it",
+      "kind": "decision",
+      "audience": "tech",
+      "blocks": [],
+      "source": "agb skills --json candidates",
+      "cost": "None",
+      "owner": "Our architect",
+      "stage": "spec",
+      "answeredBy": "Diogo Silveira",
+      "answeredAt": "2026-12-01",
+      "answer": "Don't use — unrelated to the product"
+    }
+  ]
+}

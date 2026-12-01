@@ -1,0 +1,871 @@
+{
+  "tier": "M",
+  "shell": {
+    "regions": [
+      "Header (signed-in pages): product name, role navigation, current user name, Sign out → Sign In `/sign-in`",
+      "Student top navigation: Available Offerings `/student/offerings` / My Applications & Results `/student/applications` / My Academic Data `/student/academic-data`",
+      "Secretary top navigation: Cycle Management Dashboard `/secretary/cycles` / Disciplines `/secretary/disciplines` / Offerings `/secretary/offerings` / Student Academic Data `/secretary/students` / Results `/secretary/results` / Audit Log `/secretary/audit-log`",
+      "Mobile: navigation collapses into a menu button (Q-028)",
+      "Global: toast/banner area for save feedback, processing lock and network errors (Q-036)",
+      "Not in product: demo role switcher (prototype-only demo helper per PRD)"
+    ]
+  },
+  "endpoints": [],
+  "pages": [
+    {
+      "id": "PAGE-001",
+      "name": "Sign In",
+      "route": "/sign-in",
+      "layoutRegions": [
+        "Body: centered sign-in form (email, password, Sign in button), inline error area",
+        "Derived from page spec; layout and visuals by implementer (Q-006)"
+      ],
+      "interactiveComponents": [
+        {
+          "id": "IC-01",
+          "name": "Email",
+          "type": "input",
+          "interaction": "type",
+          "effect": "enter account email"
+        },
+        {
+          "id": "IC-02",
+          "name": "Password",
+          "type": "input",
+          "interaction": "type",
+          "effect": "enter password"
+        },
+        {
+          "id": "IC-03",
+          "name": "Sign in",
+          "type": "button",
+          "interaction": "click",
+          "effect": "Student → Available Offerings /student/offerings; Secretary → Cycle Management Dashboard /secretary/cycles; on failure shows “Email or password is incorrect.”"
+        }
+      ],
+      "staticElements": [
+        "Product name",
+        "Error message area"
+      ],
+      "states": [
+        "idle",
+        "submitting",
+        "error"
+      ]
+    },
+    {
+      "id": "PAGE-002",
+      "name": "Available Offerings",
+      "route": "/student/offerings",
+      "layoutRegions": [
+        "Header: page title + current cycle status",
+        "Body: offering list (discipline code/name, period, section, prerequisites summary, my application status)",
+        "Derived from page spec; layout and visuals by implementer (Q-006)"
+      ],
+      "interactiveComponents": [
+        {
+          "id": "IC-01",
+          "name": "Offering row",
+          "type": "link",
+          "interaction": "click",
+          "effect": "open Offering Detail /student/offerings/:offeringId"
+        },
+        {
+          "id": "IC-02",
+          "name": "View my applications",
+          "type": "link",
+          "interaction": "click",
+          "effect": "open My Applications & Results /student/applications"
+        }
+      ],
+      "staticElements": [
+        "Cycle status",
+        "Empty state “No offerings are currently open for applications.”"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "populated"
+      ]
+    },
+    {
+      "id": "PAGE-003",
+      "name": "Offering Detail",
+      "route": "/student/offerings/:offeringId",
+      "layoutRegions": [
+        "Header: discipline code + name, back to Available Offerings",
+        "Body: period, section, prerequisites, cycle status and application window, my application status",
+        "Footer: Apply button (only when cycle open and no active application)",
+        "Derived from page spec; layout and visuals by implementer (Q-006)"
+      ],
+      "interactiveComponents": [
+        {
+          "id": "IC-01",
+          "name": "Apply",
+          "type": "button",
+          "interaction": "click",
+          "effect": "submit application, then open Application Confirmation/Status /student/applications/:applicationId; errors shown inline"
+        },
+        {
+          "id": "IC-02",
+          "name": "Back",
+          "type": "link",
+          "interaction": "click",
+          "effect": "return to Available Offerings /student/offerings"
+        }
+      ],
+      "staticElements": [
+        "Prerequisite list",
+        "Cycle window dates",
+        "Unavailable status (no Apply)"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "populated"
+      ]
+    },
+    {
+      "id": "PAGE-004",
+      "name": "Application Confirmation/Status",
+      "route": "/student/applications/:applicationId",
+      "layoutRegions": [
+        "Header: offering summary, back",
+        "Body: submission timestamp, application status, final decision and reason once published",
+        "Footer: Cancel Application (only submitted + cycle open)",
+        "Derived from page spec; layout and visuals by implementer (Q-006)"
+      ],
+      "interactiveComponents": [
+        {
+          "id": "IC-01",
+          "name": "Cancel Application",
+          "type": "button",
+          "interaction": "click",
+          "effect": "mark application canceled, toast “Application canceled.”"
+        },
+        {
+          "id": "IC-02",
+          "name": "Back to My Applications",
+          "type": "link",
+          "interaction": "click",
+          "effect": "open My Applications & Results /student/applications"
+        },
+        {
+          "id": "IC-03",
+          "name": "Browse offerings",
+          "type": "link",
+          "interaction": "click",
+          "effect": "open Available Offerings /student/offerings"
+        }
+      ],
+      "staticElements": [
+        "Submission timestamp",
+        "Status badge",
+        "Result reason"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "populated"
+      ]
+    },
+    {
+      "id": "PAGE-005",
+      "name": "My Applications & Results",
+      "route": "/student/applications",
+      "layoutRegions": [
+        "Header: page title",
+        "Body: application list from all cycles, newest first (offering, cycle, timestamp, status, decision, reason)",
+        "Derived from page spec; layout and visuals by implementer (Q-006)"
+      ],
+      "interactiveComponents": [
+        {
+          "id": "IC-01",
+          "name": "Application row",
+          "type": "link",
+          "interaction": "click",
+          "effect": "open Application Confirmation/Status /student/applications/:applicationId"
+        },
+        {
+          "id": "IC-02",
+          "name": "Browse Available Offerings",
+          "type": "link",
+          "interaction": "click",
+          "effect": "open Available Offerings /student/offerings"
+        }
+      ],
+      "staticElements": [
+        "Empty state “You have not applied to any offerings yet.”"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "populated"
+      ]
+    },
+    {
+      "id": "PAGE-006",
+      "name": "My Academic Data",
+      "route": "/student/academic-data",
+      "layoutRegions": [
+        "Body: read-only completed credits, grade average, completed prerequisites, review status",
+        "Derived from page spec; layout and visuals by implementer (Q-006)"
+      ],
+      "interactiveComponents": [],
+      "staticElements": [
+        "Completed credits",
+        "Grade average",
+        "Completed disciplines",
+        "Review status (“Needs Secretary review.” when incomplete)"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "populated"
+      ]
+    },
+    {
+      "id": "PAGE-007",
+      "name": "Cycle Management Dashboard",
+      "route": "/secretary/cycles",
+      "layoutRegions": [
+        "Header: title + Create Cycle",
+        "Body: cycle list (period, cycle number, application window, status, next action prompt), unresolved academic data indicator",
+        "Derived from page spec; layout and visuals by implementer (Q-006)"
+      ],
+      "interactiveComponents": [
+        {
+          "id": "IC-01",
+          "name": "Create Cycle",
+          "type": "button",
+          "interaction": "click",
+          "effect": "open Cycle Detail /secretary/cycles/new"
+        },
+        {
+          "id": "IC-02",
+          "name": "Cycle row",
+          "type": "link",
+          "interaction": "click",
+          "effect": "open Cycle Detail /secretary/cycles/:cycleId"
+        },
+        {
+          "id": "IC-03",
+          "name": "Unresolved data indicator",
+          "type": "link",
+          "interaction": "click",
+          "effect": "open Student Academic Data /secretary/students"
+        }
+      ],
+      "staticElements": [
+        "Empty state “No cycles yet. Create a cycle to start enrollment setup.”"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "populated"
+      ]
+    },
+    {
+      "id": "PAGE-008",
+      "name": "Cycle Detail",
+      "route": "/secretary/cycles/:cycleId",
+      "layoutRegions": [
+        "Header: cycle number + period + status, back to dashboard",
+        "Body: cycle form (number, period, start/end, decision action date) editable only in Draft/Setup; application count; decision run state",
+        "Actions: Open applications / Close applications / Run Decision / Publish per status",
+        "Derived from page spec; layout and visuals by implementer (Q-006)"
+      ],
+      "interactiveComponents": [
+        {
+          "id": "IC-01",
+          "name": "Save",
+          "type": "button",
+          "interaction": "click",
+          "effect": "save cycle, toast “Cycle saved.”"
+        },
+        {
+          "id": "IC-02",
+          "name": "Open applications",
+          "type": "button",
+          "interaction": "click",
+          "effect": "cycle → Open for Applications"
+        },
+        {
+          "id": "IC-03",
+          "name": "Close applications",
+          "type": "button",
+          "interaction": "click",
+          "effect": "cycle → Closed"
+        },
+        {
+          "id": "IC-04",
+          "name": "Run Decision",
+          "type": "button",
+          "interaction": "click",
+          "effect": "start decision run, then open Results /secretary/results"
+        },
+        {
+          "id": "IC-05",
+          "name": "View results",
+          "type": "link",
+          "interaction": "click",
+          "effect": "open Results /secretary/results"
+        },
+        {
+          "id": "IC-06",
+          "name": "Back",
+          "type": "link",
+          "interaction": "click",
+          "effect": "return to Cycle Management Dashboard /secretary/cycles"
+        }
+      ],
+      "staticElements": [
+        "Status",
+        "Processing lock banner",
+        "Blocker message"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "populated",
+        "processing"
+      ]
+    },
+    {
+      "id": "PAGE-009",
+      "name": "Disciplines",
+      "route": "/secretary/disciplines",
+      "layoutRegions": [
+        "Header: title + Create Discipline",
+        "Body: list (code, name, credit value, prerequisite count)",
+        "Derived from page spec; layout and visuals by implementer (Q-006)"
+      ],
+      "interactiveComponents": [
+        {
+          "id": "IC-01",
+          "name": "Create Discipline",
+          "type": "button",
+          "interaction": "click",
+          "effect": "open Discipline Detail/Edit /secretary/disciplines/new"
+        },
+        {
+          "id": "IC-02",
+          "name": "Discipline row",
+          "type": "link",
+          "interaction": "click",
+          "effect": "open Discipline Detail/Edit /secretary/disciplines/:disciplineId"
+        }
+      ],
+      "staticElements": [
+        "Empty state prompting creation of the first discipline"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "populated"
+      ]
+    },
+    {
+      "id": "PAGE-010",
+      "name": "Discipline Detail/Edit",
+      "route": "/secretary/disciplines/:disciplineId",
+      "layoutRegions": [
+        "Body: form (code, name, credit value, prerequisite multi-select)",
+        "Footer: Save, Cancel",
+        "Derived from page spec; layout and visuals by implementer (Q-006)"
+      ],
+      "interactiveComponents": [
+        {
+          "id": "IC-01",
+          "name": "Prerequisites",
+          "type": "select",
+          "interaction": "multi-select",
+          "effect": "choose prerequisite disciplines"
+        },
+        {
+          "id": "IC-02",
+          "name": "Save",
+          "type": "button",
+          "interaction": "click",
+          "effect": "save, toast “Discipline saved.”"
+        },
+        {
+          "id": "IC-03",
+          "name": "Cancel",
+          "type": "button",
+          "interaction": "click",
+          "effect": "discard prompt if dirty, return to Disciplines /secretary/disciplines"
+        }
+      ],
+      "staticElements": [
+        "Field validation messages"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "populated"
+      ]
+    },
+    {
+      "id": "PAGE-011",
+      "name": "Offerings",
+      "route": "/secretary/offerings",
+      "layoutRegions": [
+        "Header: title + Create Offering",
+        "Body: list (discipline, period, section, seat capacity, remaining seats after results)",
+        "Derived from page spec; layout and visuals by implementer (Q-006)"
+      ],
+      "interactiveComponents": [
+        {
+          "id": "IC-01",
+          "name": "Create Offering",
+          "type": "button",
+          "interaction": "click",
+          "effect": "open Offering Detail/Edit /secretary/offerings/new"
+        },
+        {
+          "id": "IC-02",
+          "name": "Offering row",
+          "type": "link",
+          "interaction": "click",
+          "effect": "open Offering Detail/Edit /secretary/offerings/:offeringId"
+        }
+      ],
+      "staticElements": [
+        "Empty state prompting creation of an offering"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "populated"
+      ]
+    },
+    {
+      "id": "PAGE-012",
+      "name": "Offering Detail/Edit",
+      "route": "/secretary/offerings/:offeringId",
+      "layoutRegions": [
+        "Body: form (discipline select, academic period, section code, seat capacity), linked cycle/result summary",
+        "Footer: Save, Cancel",
+        "Derived from page spec; layout and visuals by implementer (Q-006)"
+      ],
+      "interactiveComponents": [
+        {
+          "id": "IC-01",
+          "name": "Discipline",
+          "type": "select",
+          "interaction": "choose",
+          "effect": "set offering discipline"
+        },
+        {
+          "id": "IC-02",
+          "name": "Save",
+          "type": "button",
+          "interaction": "click",
+          "effect": "save, toast “Offering saved.”"
+        },
+        {
+          "id": "IC-03",
+          "name": "Cancel",
+          "type": "button",
+          "interaction": "click",
+          "effect": "return to Offerings /secretary/offerings"
+        },
+        {
+          "id": "IC-04",
+          "name": "View results",
+          "type": "link",
+          "interaction": "click",
+          "effect": "open Results /secretary/results"
+        }
+      ],
+      "staticElements": [
+        "Field validation messages"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "populated"
+      ]
+    },
+    {
+      "id": "PAGE-013",
+      "name": "Student Academic Data",
+      "route": "/secretary/students",
+      "layoutRegions": [
+        "Body: student list (student ID, name, completed credits, grade average, review status)",
+        "Derived from page spec; layout and visuals by implementer (Q-006)"
+      ],
+      "interactiveComponents": [
+        {
+          "id": "IC-01",
+          "name": "Student row",
+          "type": "link",
+          "interaction": "click",
+          "effect": "open Student Academic Detail/Edit /secretary/students/:studentId"
+        }
+      ],
+      "staticElements": [
+        "Review status badge",
+        "Empty state prompting to add/preload student data"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "populated"
+      ]
+    },
+    {
+      "id": "PAGE-014",
+      "name": "Student Academic Detail/Edit",
+      "route": "/secretary/students/:studentId",
+      "layoutRegions": [
+        "Body: student identifier, form (completed credits, grade average, completed disciplines multi-select), review status",
+        "Footer: Save, Cancel",
+        "Derived from page spec; layout and visuals by implementer (Q-006)"
+      ],
+      "interactiveComponents": [
+        {
+          "id": "IC-01",
+          "name": "Completed disciplines",
+          "type": "select",
+          "interaction": "multi-select",
+          "effect": "choose completed disciplines"
+        },
+        {
+          "id": "IC-02",
+          "name": "Save",
+          "type": "button",
+          "interaction": "click",
+          "effect": "save, toast “Student academic data saved.”"
+        },
+        {
+          "id": "IC-03",
+          "name": "Cancel",
+          "type": "button",
+          "interaction": "click",
+          "effect": "return to Student Academic Data /secretary/students"
+        }
+      ],
+      "staticElements": [
+        "Review status",
+        "Required-field messages"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "populated"
+      ]
+    },
+    {
+      "id": "PAGE-015",
+      "name": "Results",
+      "route": "/secretary/results",
+      "layoutRegions": [
+        "Header: cycle selector + run status",
+        "Body: per offering: enrolled list, rejected list with reasons and rank, remaining seats",
+        "Actions: Run Decision / Rerun / Publish Results per state",
+        "Derived from page spec; layout and visuals by implementer (Q-006)"
+      ],
+      "interactiveComponents": [
+        {
+          "id": "IC-01",
+          "name": "Cycle selector",
+          "type": "select",
+          "interaction": "choose",
+          "effect": "show results of selected cycle in place"
+        },
+        {
+          "id": "IC-02",
+          "name": "Rerun Decision",
+          "type": "button",
+          "interaction": "click",
+          "effect": "start new run, previous unpublished overwritten"
+        },
+        {
+          "id": "IC-03",
+          "name": "Publish Results",
+          "type": "button",
+          "interaction": "click",
+          "effect": "open publish confirmation modal"
+        },
+        {
+          "id": "IC-04",
+          "name": "Publish confirmation",
+          "type": "modal",
+          "interaction": "confirm/cancel",
+          "effect": "publish and lock, “Results published and locked.”"
+        },
+        {
+          "id": "IC-05",
+          "name": "Cycle link",
+          "type": "link",
+          "interaction": "click",
+          "effect": "open Cycle Detail /secretary/cycles/:cycleId"
+        },
+        {
+          "id": "IC-06",
+          "name": "Audit Log",
+          "type": "link",
+          "interaction": "click",
+          "effect": "open Audit Log /secretary/audit-log"
+        }
+      ],
+      "staticElements": [
+        "Run status",
+        "Remaining seats",
+        "Empty state prompting to run the decision after the cycle closes"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "populated",
+        "processing",
+        "failed"
+      ]
+    },
+    {
+      "id": "PAGE-016",
+      "name": "Audit Log",
+      "route": "/secretary/audit-log",
+      "layoutRegions": [
+        "Body: entries newest first (timestamp, actor, action, object type, object ID, summary with before → after); no export",
+        "Derived from page spec; layout and visuals by implementer (Q-006)"
+      ],
+      "interactiveComponents": [
+        {
+          "id": "IC-01",
+          "name": "Pagination",
+          "type": "button",
+          "interaction": "click",
+          "effect": "show next/previous 50 entries in place"
+        }
+      ],
+      "staticElements": [
+        "Empty state “No changes recorded.”"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "populated"
+      ]
+    },
+    {
+      "id": "PAGE-017",
+      "name": "No Permission",
+      "route": "/no-permission",
+      "entryReason": "Shown when a signed-in user opens a route outside their role by direct URL (permission matrix); the app never links to it",
+      "layoutRegions": [
+        "Body: message “You do not have permission to access this page.” + return CTA",
+        "Derived from page spec; layout and visuals by implementer (Q-006)"
+      ],
+      "interactiveComponents": [
+        {
+          "id": "IC-01",
+          "name": "Return to home",
+          "type": "link",
+          "interaction": "click",
+          "effect": "open the role's landing page: Available Offerings /student/offerings or Cycle Management Dashboard /secretary/cycles"
+        }
+      ],
+      "staticElements": [
+        "No-permission message"
+      ],
+      "states": [
+        "populated"
+      ]
+    }
+  ],
+  "domain": {
+    "entities": [
+      {
+        "type": "User"
+      },
+      {
+        "type": "Discipline"
+      },
+      {
+        "type": "Offering"
+      },
+      {
+        "type": "EnrollmentCycle"
+      },
+      {
+        "type": "StudentAcademicProfile"
+      },
+      {
+        "type": "StudentApplication"
+      },
+      {
+        "type": "DecisionRun"
+      },
+      {
+        "type": "EnrollmentResult"
+      },
+      {
+        "type": "AuditLogEntry"
+      }
+    ],
+    "workflows": [
+      {
+        "id": "WF-01",
+        "entity": "EnrollmentCycle",
+        "initial": "draft_setup",
+        "states": [
+          "draft_setup",
+          "open_for_applications",
+          "closed",
+          "decision_processing",
+          "results_published"
+        ],
+        "transitions": [
+          {
+            "from": "draft_setup",
+            "to": "open_for_applications",
+            "action": "Open applications (≥1 offering in period; previous cycle published)",
+            "actor": "secretary"
+          },
+          {
+            "from": "open_for_applications",
+            "to": "closed",
+            "action": "Close applications",
+            "actor": "secretary"
+          },
+          {
+            "from": "closed",
+            "to": "decision_processing",
+            "action": "Run Decision / Rerun (no unresolved applicant data)",
+            "actor": "secretary"
+          },
+          {
+            "from": "decision_processing",
+            "to": "closed",
+            "action": "Run completes or fails",
+            "actor": "system"
+          },
+          {
+            "from": "closed",
+            "to": "results_published",
+            "action": "Publish Results (completed unpublished run exists)",
+            "actor": "secretary"
+          }
+        ]
+      },
+      {
+        "id": "WF-02",
+        "entity": "StudentApplication",
+        "initial": "submitted",
+        "states": [
+          "submitted",
+          "canceled",
+          "decision_pending",
+          "enrolled",
+          "rejected"
+        ],
+        "transitions": [
+          {
+            "from": "submitted",
+            "to": "canceled",
+            "action": "Cancel application while cycle open",
+            "actor": "student"
+          },
+          {
+            "from": "submitted",
+            "to": "decision_pending",
+            "action": "Cycle closes",
+            "actor": "system"
+          },
+          {
+            "from": "decision_pending",
+            "to": "enrolled",
+            "action": "Results published with allocated seat",
+            "actor": "system"
+          },
+          {
+            "from": "decision_pending",
+            "to": "rejected",
+            "action": "Results published without seat or prerequisite",
+            "actor": "system"
+          }
+        ]
+      },
+      {
+        "id": "WF-03",
+        "entity": "StudentAcademicProfile",
+        "initial": "needs_secretary_review",
+        "states": [
+          "needs_secretary_review",
+          "complete"
+        ],
+        "transitions": [
+          {
+            "from": "needs_secretary_review",
+            "to": "complete",
+            "action": "Save complete data",
+            "actor": "secretary"
+          },
+          {
+            "from": "complete",
+            "to": "needs_secretary_review",
+            "action": "Edit leaves a required field missing",
+            "actor": "secretary"
+          }
+        ],
+        "cyclicReason": "A profile is reference data, not a process: the Secretary can complete or blank its fields any number of times; the PRD marks neither state terminal"
+      },
+      {
+        "id": "WF-04",
+        "entity": "DecisionRun",
+        "initial": "processing",
+        "states": [
+          "processing",
+          "completed_unpublished",
+          "failed",
+          "overwritten",
+          "published"
+        ],
+        "transitions": [
+          {
+            "from": "processing",
+            "to": "completed_unpublished",
+            "action": "Processing completes",
+            "actor": "system"
+          },
+          {
+            "from": "processing",
+            "to": "failed",
+            "action": "Error or 10-minute limit exceeded (Q-018)",
+            "actor": "system"
+          },
+          {
+            "from": "completed_unpublished",
+            "to": "overwritten",
+            "action": "Rerun before publication",
+            "actor": "secretary"
+          },
+          {
+            "from": "completed_unpublished",
+            "to": "published",
+            "action": "Publish Results",
+            "actor": "secretary"
+          }
+        ]
+      }
+    ]
+  }
+}

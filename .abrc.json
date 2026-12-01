@@ -15,5 +15,18 @@
     "coding": "sonnet",
     "escalation": "opus"
   },
-  "lang": "en"
+  "lang": "en",
+  "scale": "small",
+  "externalSkillsDeclined": [
+    {
+      "source": "claude-user",
+      "skill": "find-skills",
+      "question": "Q-900",
+      "reason": "Unrelated to the product"
+    }
+  ],
+  "externalSkillsQuestions": [
+    "Q-900"
+  ],
+  "vertical": "none"
 }
