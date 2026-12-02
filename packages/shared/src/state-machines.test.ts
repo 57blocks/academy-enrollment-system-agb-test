@@ -6,7 +6,7 @@
  */
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { assertTransition, transitions } from "./state-machines";
+import { assertTransition, effectiveStatus, transitions } from "./state-machines";
 
 const STATUSES = {
   cycle: ["draft_setup", "open_for_applications", "closed", "decision_processing", "results_published"],
@@ -109,5 +109,22 @@ describe("state machines", () => {
     expect(transitions.application.enrolled).toEqual([]);
     expect(transitions.application.rejected).toEqual([]);
     expect(transitions.application.canceled).toEqual([]);
+  });
+});
+
+describe("effectiveStatus (DEC-018)", () => {
+  it("AT-074 a submitted application shows decision_pending only while its cycle is closed or processing", () => {
+    expect(effectiveStatus("submitted", "closed")).toBe("decision_pending");
+    expect(effectiveStatus("submitted", "decision_processing")).toBe("decision_pending");
+    expect(effectiveStatus("submitted", "open_for_applications")).toBe("submitted");
+    expect(effectiveStatus("submitted", "results_published")).toBe("submitted");
+  });
+
+  it("AT-074 canceled, enrolled and rejected applications keep their own status in every cycle state", () => {
+    for (const cycle of ["open_for_applications", "closed", "decision_processing", "results_published"] as const) {
+      expect(effectiveStatus("canceled", cycle)).toBe("canceled");
+      expect(effectiveStatus("enrolled", cycle)).toBe("enrolled");
+      expect(effectiveStatus("rejected", cycle)).toBe("rejected");
+    }
   });
 });

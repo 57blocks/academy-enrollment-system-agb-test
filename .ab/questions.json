@@ -814,6 +814,21 @@
       "answeredBy": "Diogo Silveira",
       "answeredAt": "2026-12-02",
       "confirmsCurrent": true
+    },
+    {
+      "id": "Q-045",
+      "question": "Client name for the deliverable covers (the PRD only says 'university'; Owner: To be confirmed)",
+      "kind": "decision",
+      "audience": "product",
+      "blocks": [],
+      "source": "docs/PRD.source.md §Overview 'Owner: To be confirmed'; deliverables cover",
+      "cost": "Covers show a placeholder client name",
+      "owner": "Client product owner",
+      "stage": "delivery",
+      "answer": "Placeholder 'University (to be confirmed)' until the client name is confirmed (.abrc.json deliverables.client)",
+      "provisional": true,
+      "answeredBy": "Diogo Silveira",
+      "answeredAt": "2026-12-02"
     }
   ]
 }

@@ -59,5 +59,14 @@
         "port": 5173
       }
     ]
+  },
+  "deliverables": {
+    "projectName": "University Course Enrollment Cycle",
+    "client": "University (to be confirmed)",
+    "vendor": "57Blocks",
+    "version": "1.0",
+    "docNumberPrefix": "UCE",
+    "confidentiality": "Confidential",
+    "lang": "en"
   }
 }

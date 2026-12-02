@@ -86,4 +86,23 @@ describe("seed accounts CLI", () => {
     const anchored = seedCli(writeAccounts([{ ...acct(`I${tag}`, `i-${tag}@seed.example`), name: id }, { ...acct(id, `h-${tag}@seed.example`), role: "janitor" }]));
     expect(anchored.stderr).toMatch(/line 3\b/);
   });
+
+  it("in a pretty-printed file the reported line is the line of the offending entry's \"id\" key", { timeout: 180_000 }, async () => {
+    const tag = uid();
+    const password = `Pw-${uid()}-${uid()}`;
+    const badId = `PB${tag}`.toUpperCase();
+    const entries = [
+      { id: `PA${tag}`.toUpperCase(), name: "Valid", email: `pa-${tag}@seed.example`, role: "student", password },
+      { id: badId, name: "Invalid role", email: `pb-${tag}@seed.example`, role: "janitor", password },
+    ];
+    const dir = mkdtempSync(join(tmpdir(), "agb-seed-"));
+    const file = join(dir, "accounts.json");
+    const text = `${JSON.stringify(entries, null, 2)}\n`;
+    writeFileSync(file, text);
+    const expectedLine = text.split("\n").findIndex((l) => l.includes(`"id": "${badId}"`)) + 1;
+    expect(expectedLine).toBeGreaterThan(3); // multi-line layout: not the "one entry per line" position
+    const res = seedCli(file);
+    expect(res.status).not.toBe(0);
+    expect(res.stderr).toMatch(new RegExp(`line ${expectedLine}\\b`));
+  });
 });
