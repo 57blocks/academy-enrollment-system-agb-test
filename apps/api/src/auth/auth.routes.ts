@@ -6,7 +6,7 @@ import { prisma } from "../platform/db";
 import { SESSION_COOKIE, createSession, hashToken, requireAuth, setSessionCookie } from "./session";
 
 // Every way the form can be wrong reads as the one PRD sign-in failure (AC-037); no schema wording reaches the user.
-const signInFailed = { required_error: COPY.signInFailed, invalid_type_error: COPY.signInFailed };
+const signInFailed = { error: COPY.signInFailed };
 const loginSchema = z.object({
   email: z.string(signInFailed).max(254, COPY.signInFailed),
   password: z.string(signInFailed).min(1, COPY.signInFailed).max(200, COPY.signInFailed),

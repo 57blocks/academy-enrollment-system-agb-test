@@ -719,6 +719,101 @@
       "answeredBy": "Diogo Silveira",
       "answeredAt": "2026-12-01",
       "via": "accept-recommended"
+    },
+    {
+      "id": "Q-040",
+      "question": "Delivery finding ruling: seed-model-drift at apps/api/prisma/seed.ts:60 (DisciplinePrerequisite.create reported with phantom field `id`). Fix, or rule why not?",
+      "kind": "decision",
+      "audience": "tech",
+      "rule": "finding-ruling",
+      "anchor": "seed-model-drift:apps/api/prisma/seed.ts#9d2e097d",
+      "blocks": [
+        "delivery"
+      ],
+      "source": "agb check --all --stage=delivery (2026-12-02)",
+      "cost": "Blocks delivery until fixed or ruled",
+      "owner": "Our architect",
+      "stage": "delivery",
+      "answer": "False positive — not fixed. The call passes { disciplineId, prerequisiteId } only (seed.ts:60); the checker misread the `disc[d.code].id` / `disc[p].id` member accesses as fields. Evidence: `pnpm db:fresh` completes and the prerequisites exist (MATH101→CS201→CS301).",
+      "answeredBy": "Diogo Silveira",
+      "answeredAt": "2026-12-02",
+      "confirmsCurrent": true
+    },
+    {
+      "id": "Q-041",
+      "question": "Delivery finding ruling: seed-model-drift at apps/api/prisma/seed.ts:90 (Application.create reported with phantom field `null`). Fix, or rule why not?",
+      "kind": "decision",
+      "audience": "tech",
+      "rule": "finding-ruling",
+      "anchor": "seed-model-drift:apps/api/prisma/seed.ts#49729658",
+      "blocks": [
+        "delivery"
+      ],
+      "source": "agb check --all --stage=delivery (2026-12-02)",
+      "cost": "Blocks delivery until fixed or ruled",
+      "owner": "Our architect",
+      "stage": "delivery",
+      "answer": "False positive — not fixed. `reason: reason ?? null` and the `canceledAt` ternary were misread as an extra field named `null`; the data object has only real Application fields. Evidence: `pnpm db:fresh` completes and seeds submitted/canceled/enrolled/rejected applications.",
+      "answeredBy": "Diogo Silveira",
+      "answeredAt": "2026-12-02",
+      "confirmsCurrent": true
+    },
+    {
+      "id": "Q-042",
+      "question": "Delivery finding ruling: seed-model-drift at apps/api/prisma/seed.ts:144 (AuditLogEntry.createMany reported as missing required fields). Fix, or rule why not?",
+      "kind": "decision",
+      "audience": "tech",
+      "rule": "finding-ruling",
+      "anchor": "seed-model-drift:apps/api/prisma/seed.ts#838a2d09",
+      "blocks": [
+        "delivery"
+      ],
+      "source": "agb check --all --stage=delivery (2026-12-02)",
+      "cost": "Blocks delivery until fixed or ruled",
+      "owner": "Our architect",
+      "stage": "delivery",
+      "answer": "False positive — not fixed. The data is `Array.from({ length: 60 }, …)` returning objects with actorUserId, actionType, objectType, objectId, summary, before/after and timestamp; the checker read the `{ length }` argument as the row. Evidence: `pnpm db:fresh` completes and 60 history audit entries exist.",
+      "answeredBy": "Diogo Silveira",
+      "answeredAt": "2026-12-02",
+      "confirmsCurrent": true
+    },
+    {
+      "id": "Q-043",
+      "question": "Delivery finding ruling: runtime-integration at decision.service.ts:161 (run looked up by id with no branch for in-process non-UUID ids). Fix, or rule why not?",
+      "kind": "decision",
+      "audience": "tech",
+      "rule": "finding-ruling",
+      "anchor": "runtime-integration:apps/api/src/enrollment/decision.service.ts#2e1c0323",
+      "blocks": [
+        "delivery"
+      ],
+      "source": "agb check --all --stage=delivery (2026-12-02)",
+      "cost": "Blocks delivery until fixed or ruled",
+      "owner": "Our architect",
+      "stage": "delivery",
+      "answer": "False positive — not fixed. Decision run ids are always database UUIDs (schema: DecisionRun.id @default(uuid()); created via tx.decisionRun.create in decision.service.ts:72). The in-process job reuses that same id; no `inproc:` ids exist anywhere in the code (grep: 0 hits).",
+      "answeredBy": "Diogo Silveira",
+      "answeredAt": "2026-12-02",
+      "confirmsCurrent": true
+    },
+    {
+      "id": "Q-044",
+      "question": "Delivery finding ruling: hedged-assertion at e2e/verified/a1-faults.spec.ts:54 (status asserted to be one of several values). Fix, or rule why not?",
+      "kind": "decision",
+      "audience": "tech",
+      "rule": "finding-ruling",
+      "anchor": "hedged-assertion:e2e/verified/a1-faults.spec.ts#167968e7",
+      "blocks": [
+        "delivery"
+      ],
+      "source": "agb check --all --stage=delivery (2026-12-02)",
+      "cost": "Blocks delivery until fixed or ruled",
+      "owner": "Our architect",
+      "stage": "delivery",
+      "answer": "Accepted as intended — not changed. These are 20-round concurrency tests (AT-082/AT-084) where both orderings are legitimate: run wins → edit 423; edit wins → run 202 on the edited data. The strict assertion is the per-round invariant collected in `violations` (no capacity change inside a processing window, never both published and processing), which must stay empty.",
+      "answeredBy": "Diogo Silveira",
+      "answeredAt": "2026-12-02",
+      "confirmsCurrent": true
     }
   ]
 }

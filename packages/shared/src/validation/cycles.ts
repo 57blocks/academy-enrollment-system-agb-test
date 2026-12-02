@@ -7,8 +7,8 @@ export const MSG = {
   period: "Enter the academic period.",
   date: "Enter a valid date and time.",
 };
-const instant = z.string({ invalid_type_error: MSG.date, required_error: MSG.date }).datetime({ offset: true, message: MSG.date });
-const cycleNumber = z.number({ invalid_type_error: MSG.number, required_error: MSG.number }).int(MSG.number).min(1, MSG.number).max(3, MSG.number);
+const instant = z.string({ error: MSG.date }).datetime({ offset: true, message: MSG.date });
+const cycleNumber = z.number({ error: MSG.number }).int(MSG.number).min(1, MSG.number).max(3, MSG.number);
 
 export const cycleCreateSchema = z
   .object({
@@ -31,5 +31,5 @@ export const cycleUpdateSchema = z.object({
 });
 
 export const cycleStatusSchema = z.object({
-  status: z.enum(["open_for_applications", "closed"], { errorMap: () => ({ message: "Choose whether to open or to close applications." }) }),
+  status: z.enum(["open_for_applications", "closed"], { error: "Choose whether to open or to close applications." }),
 });

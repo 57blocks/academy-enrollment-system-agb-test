@@ -6,13 +6,13 @@ export const noNul = (s: string) => !s.includes("\u0000");
 
 export const text = (message: string, max: number) =>
   z
-    .string({ required_error: message, invalid_type_error: message })
+    .string({ error: message })
     .trim()
     .min(1, message)
     .max(max, `Use at most ${max} characters.`)
     .refine(noNul, COPY.unsupportedCharacters);
 
-export const uuid = (message = "Select a valid value.") => z.string({ required_error: message, invalid_type_error: message }).uuid(message);
+export const uuid = (message = "Select a valid value.") => z.string({ error: message }).uuid(message);
 
 /** Parse with zod; on failure throw the DEC-006 400 with one fieldErrors entry per issue. */
 export function parseBody<S extends z.ZodTypeAny>(schema: S, input: unknown): z.infer<S> {

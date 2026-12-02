@@ -18,10 +18,10 @@ export const MSG = {
 const wholeAtLeast1 = (message: string, required: string) =>
   z.preprocess(
     (v) => (v === null ? undefined : v),
-    z.number({ required_error: required, invalid_type_error: message }).int(message).min(1, message).max(100000, message),
+    z.number({ error: (iss) => (iss.input === undefined ? required : message) }).int(message).min(1, message).max(100000, message),
   );
 
-const prerequisiteIds = z.array(uuid(MSG.prerequisites), { invalid_type_error: MSG.prerequisites, required_error: MSG.prerequisites }).max(200);
+const prerequisiteIds = z.array(uuid(MSG.prerequisites), { error: MSG.prerequisites }).max(200);
 
 export const disciplineCreateSchema = z.object({
   code: text(MSG.code, 20),

@@ -13,16 +13,16 @@ export const MSG = {
 
 export const profileSchema = z.object({
   completedCredits: z
-    .number({ invalid_type_error: MSG.credits, required_error: MSG.credits })
+    .number({ error: MSG.credits })
     .int(MSG.credits)
     .min(0, MSG.credits)
     .max(100000, MSG.creditsMax)
     .nullable(),
   gradeAverage: z
-    .number({ invalid_type_error: MSG.grade, required_error: MSG.grade })
+    .number({ error: MSG.grade })
     .min(0, MSG.grade)
     .max(10, MSG.grade)
     .refine((n) => Math.abs(Math.round(n * 100) - n * 100) < 1e-6, MSG.grade) // up to 2 decimals (Q-011)
     .nullable(),
-  completedDisciplineIds: z.array(uuid("Select valid disciplines."), { invalid_type_error: "Select valid disciplines.", required_error: "Select valid disciplines." }).max(500, MSG.disciplinesMax),
+  completedDisciplineIds: z.array(uuid("Select valid disciplines."), { error: "Select valid disciplines." }).max(500, MSG.disciplinesMax),
 });
