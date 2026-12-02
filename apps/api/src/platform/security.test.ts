@@ -25,6 +25,12 @@ describe("request hardening (DEC-014)", () => {
     expect(missingOrigin.statusCode).toBe(403);
     const sameOrigin = await new Client(app).post("/api/auth/login", { email: "secretary@example.edu", password: "wrong" });
     expect(sameOrigin.status).toBe(401); // not blocked by the CSRF check
-    expect(appOrigin()).toBeTruthy();
+    // localhost and 127.0.0.1 are one machine: the other spelling of the configured loopback origin is accepted,
+    // a different port or a foreign host is not.
+    const u = new URL(appOrigin());
+    const twin = `${u.protocol}//${u.hostname === "localhost" ? "127.0.0.1" : "localhost"}${u.port ? `:${u.port}` : ""}`;
+    expect((await new Client(app).request("POST", "/api/auth/login", { email: "secretary@example.edu", password: "wrong" }, { origin: twin })).status).toBe(401);
+    const otherPort = `${u.protocol}//${u.hostname}:${Number(u.port || 80) + 1}`;
+    expect((await new Client(app).request("POST", "/api/auth/login", { email: "secretary@example.edu", password: "wrong" }, { origin: otherPort })).status).toBe(403);
   });
 });

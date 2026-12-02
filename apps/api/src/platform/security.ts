@@ -14,7 +14,7 @@ export async function registerSecurity(app: FastifyInstance): Promise<void> {
     if (SAFE.has(req.method)) return;
     const allowed = process.env.APP_ORIGIN;
     const origin = req.headers.origin ?? originOf(req.headers.referer);
-    if (!allowed || !origin || origin !== allowed) throw new AppError(403, "FORBIDDEN", COPY.forbidden);
+    if (!allowed || !origin || !sameOrigin(origin, allowed)) throw new AppError(403, "FORBIDDEN", COPY.forbidden);
   });
 }
 
@@ -24,5 +24,18 @@ function originOf(url: string | undefined): string | undefined {
     return new URL(url).origin;
   } catch {
     return undefined;
+  }
+}
+
+const LOOPBACK = new Set(["localhost", "127.0.0.1"]);
+/** Exact match, except that localhost and 127.0.0.1 are the same machine (same scheme and port) when APP_ORIGIN is loopback. */
+function sameOrigin(origin: string, allowed: string): boolean {
+  if (origin === allowed) return true;
+  try {
+    const a = new URL(origin);
+    const b = new URL(allowed);
+    return LOOPBACK.has(a.hostname) && LOOPBACK.has(b.hostname) && a.protocol === b.protocol && a.port === b.port;
+  } catch {
+    return false;
   }
 }

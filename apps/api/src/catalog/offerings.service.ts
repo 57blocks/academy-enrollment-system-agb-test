@@ -55,6 +55,11 @@ export async function updateOffering(actorId: string, id: string, raw: unknown) 
       await tx.$queryRaw`SELECT id FROM offerings WHERE id = ${id} FOR UPDATE`;
       const current = await tx.offering.findUnique({ where: { id }, include: { discipline: true } });
       if (!current) throw new AppError(404, "NOT_FOUND", COPY.notFound);
+      const moves = (body.academicPeriod !== undefined && body.academicPeriod !== current.academicPeriod) || (body.disciplineId !== undefined && body.disciplineId !== current.disciplineId);
+      if (moves && (await tx.application.count({ where: { offeringId: id } })) > 0) {
+        // Q-004: a cycle covers the offerings of its period; moving an offering that already has applications would orphan them.
+        throw new AppError(409, "OFFERING_IN_USE", "This offering already has applications, so its discipline and academic period can no longer change.");
+      }
       const identityChanged =
         (body.disciplineId !== undefined && body.disciplineId !== current.disciplineId) ||
         (body.academicPeriod !== undefined && body.academicPeriod !== current.academicPeriod) ||

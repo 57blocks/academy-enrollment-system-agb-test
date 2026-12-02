@@ -52,6 +52,7 @@ export async function apply(studentId: string, raw: unknown) {
   const { offeringId } = parseBody(z.object({ offeringId: uuid("Select an offering.") }), raw);
   try {
     const id = await transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM offerings WHERE id = ${offeringId} FOR SHARE`; // blocks a concurrent period/discipline move
       const offering = await tx.offering.findUnique({ where: { id: offeringId } });
       if (!offering) throw notFound();
       // The cycle that takes applications for this offering's period is the Open one (Q-003).

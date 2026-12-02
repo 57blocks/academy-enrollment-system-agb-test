@@ -292,8 +292,9 @@ describe("Cycle no longer Draft/Setup × PATCH cycle fields (Q-030)", () => {
       const after = await prisma.enrollmentCycle.findUniqueOrThrow({ where: { id: draft.id } });
       const changed = after.applicationEndAt.getTime() === newEnd.getTime();
       expect(changed, `round ${i}: patch ${patch.status}`).toBe(patch.status === 200);
-      if (patch.status === 200) expect(patch.body.status, `round ${i}: edit accepted on a non-draft cycle`).toBe("draft_setup");
-      else expect(patch.status, `round ${i}: ${patch.raw}`).toBe(409);
+      // Invariant per Q-030: an edit that landed was made while the cycle was still draft_setup; one that did not land was refused with 409.
+      expect(changed ? patch.body.status : "draft_setup", `round ${i}: edit accepted on a non-draft cycle`).toBe("draft_setup");
+      expect(changed ? 409 : patch.status, `round ${i}: ${patch.raw}`).toBe(409);
       await prisma.enrollmentCycle.updateMany({ where: { id: draft.id, status: "open_for_applications" }, data: { status: "closed" } });
     }
   });
