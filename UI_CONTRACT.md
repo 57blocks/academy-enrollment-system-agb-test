@@ -88,7 +88,8 @@
 - `cycles-empty` — empty state container [when: when there are no records]
 - `cycles-error` — error state container [when: when the request fails]
 - `cycles-row` — one cycle row with status text (repeated); AC-047
-- `cycles-row-action-link` — next-action link on a row (Open applications / Close applications / Run Decision / Publish Results)
+- `cycles-action-error` — message when a row action is refused [when: a row action fails]
+- `cycles-row-action-btn` — next-action button on a row (Open applications / Close applications / Run Decision / Publish Results)
 - `cycles-unresolved-indicator` — unresolved academic data indicator for a closed cycle; AC-056 [when: when a closed cycle has applicants with unresolved data]
 
 ## PAGE-008 Cycle Detail (/secretary/cycles/:cycleId)

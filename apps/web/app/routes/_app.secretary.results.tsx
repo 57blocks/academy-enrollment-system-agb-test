@@ -34,6 +34,8 @@ export default function Results() {
   });
   const data = results.data;
   const run = data?.latestRun;
+  // Once results are published the published run is what the page reports, not an earlier failed rerun.
+  const shownStatus: RunStatus | null = data?.resultsRunStatus === "published" ? "published" : run?.status ?? null;
   const refresh = () => qc.invalidateQueries({ queryKey: ["secretary"] });
   const fail = (e: unknown) => setBlocker(e instanceof ApiError ? e.message : null);
 
@@ -76,11 +78,11 @@ export default function Results() {
         {data && (
           <>
             <div className="card flex flex-wrap items-center gap-4">
-              <p>Run status: <span data-testid="results-run-status" className="badge">{run ? RUN_LABEL[run.status] : "No run yet"}</span></p>
-              {run && run.status !== "failed" && run.status !== "processing" && (
-                <p data-testid="results-counts" className="text-muted">Enrolled: {enrolledCount} · Rejected: {rejectedCount}</p>
+              <p>Run status: <span data-testid="results-run-status" className="badge">{shownStatus ? RUN_LABEL[shownStatus] : "No run yet"}</span></p>
+              {shownStatus && shownStatus !== "failed" && shownStatus !== "processing" && (
+                <p data-testid="results-counts" className="text-muted">Enrolled: {enrolledCount} · Rejected: {rejectedCount}{" "}</p>
               )}
-              {run?.status === "failed" && <p className="field-error">Decision run failed. No results were changed. Run the decision again.</p>}
+              {shownStatus === "failed" && <p className="field-error">Decision run failed. No results were changed. Run the decision again.</p>}
               {closed && !hasResult && (
                 <button type="button" data-testid="results-run-decision-btn" className="btn-primary" disabled={start.isPending} onClick={() => start.mutate()}>Run Decision</button>
               )}
@@ -97,7 +99,7 @@ export default function Results() {
                 <h2>{o.disciplineCode}-{o.sectionCode}</h2>
                 <p className="text-muted">Seats: {o.seatCapacity} · available {o.availableSeats} · remaining {o.remainingSeats}</p>
                 <div>
-                  <h3 className="font-medium">Enrolled</h3>
+                  <h3 className="font-medium">Enrolled ({o.enrolled.length}){" "}</h3>
                   <ul className="flex flex-col gap-1">
                     {o.enrolled.map((e) => (
                       <li key={e.applicationId} data-testid="results-enrolled-row">#{e.rankPosition} {e.name} ({e.studentId}) · {e.completedCredits} credits · grade {e.gradeAverage}</li>
@@ -105,7 +107,7 @@ export default function Results() {
                   </ul>
                 </div>
                 <div>
-                  <h3 className="font-medium">Rejected</h3>
+                  <h3 className="font-medium">Rejected ({o.rejected.length}){" "}</h3>
                   <ul className="flex flex-col gap-1">
                     {o.rejected.map((r) => (
                       <li key={r.applicationId} data-testid="results-rejected-row">{r.rankPosition ? `#${r.rankPosition} ` : ""}{r.name} ({r.studentId}) — {REASON_LABEL[r.reason]}</li>
