@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { Client, appOrigin, secretary, startApp, stopApps } from "../../test/helpers";
+import { buildApp } from "../app";
 
 let app: FastifyInstance;
 beforeAll(async () => {
@@ -32,5 +33,39 @@ describe("request hardening (DEC-014)", () => {
     expect((await new Client(app).request("POST", "/api/auth/login", { email: "secretary@example.edu", password: "wrong" }, { origin: twin })).status).toBe(401);
     const otherPort = `${u.protocol}//${u.hostname}:${Number(u.port || 80) + 1}`;
     expect((await new Client(app).request("POST", "/api/auth/login", { email: "secretary@example.edu", password: "wrong" }, { origin: otherPort })).status).toBe(403);
+  });
+});
+
+describe("HSTS only in production (DEC-014)", () => {
+  const withEnv = async (env: Record<string, string>, run: (app: FastifyInstance) => Promise<void>) => {
+    const saved = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+    Object.assign(process.env, env);
+    const app = await buildApp();
+    await app.ready();
+    try {
+      await run(app);
+    } finally {
+      await app.close();
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  };
+
+  it("sends Strict-Transport-Security when NODE_ENV is production", async () => {
+    // production refuses to start without secure session cookies, so set both
+    await withEnv({ NODE_ENV: "production", SESSION_COOKIE_SECURE: "true" }, async (prodApp) => {
+      const res = await new Client(prodApp).get("/health");
+      expect(res.headers["strict-transport-security"]).toMatch(/max-age=\d+/);
+    });
+  });
+
+  it("does not send Strict-Transport-Security outside production", async () => {
+    await withEnv({ NODE_ENV: "development" }, async (devApp) => {
+      const res = await new Client(devApp).get("/health");
+      expect(res.headers["strict-transport-security"]).toBeUndefined();
+      expect(res.headers["x-content-type-options"]).toBe("nosniff");
+    });
   });
 });

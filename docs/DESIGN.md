@@ -152,13 +152,13 @@ Decisions for the architecture stage. Each records what was chosen, why, the rej
 
 **Cost**: Two submissions in the same millisecond fall back to student id ordering (PRD's final tie-breaker).
 
-## DEC-016 Deployment: Docker Compose with a single API instance
+## DEC-016 Deployment: single API instance and a static web build behind one reverse proxy
 
-**Chosen**: Three services: `db` (PostgreSQL 16), `api` (Fastify, one instance, runs migrations on start), `web` (static SPA behind a reverse proxy that also forwards `/api` to `api`). Host-agnostic; the client's hosting provider is not fixed by the PRD (⚠ agb cannot judge this item).
+**Chosen**: One API process (Fastify on Node 22, single instance, `pnpm start:api`; migrations applied with `pnpm db:migrate` before start), the web app built to static files (`pnpm build`), PostgreSQL 16, and one reverse proxy that serves the static web app and forwards `/api` to the API on the same origin. The repository's `docker-compose.yml` runs only PostgreSQL for development and tests; no container images or proxy configuration are shipped for production. Host-agnostic; the client's hosting provider is not fixed by the PRD. (Changed 2026-12-02 from "Docker Compose with db + api + web services": no task produced the api/web images or proxy config, and the user chose to document the deployment as built rather than add them at delivery.)
 
 **Why**: Pilot scale (Q-005) fits one instance, and DEC-008's in-process job and DEC-005's in-memory login limiter rely on a single instance.
 
-**Rejected alternatives**: Managed PaaS per service — chosen per client later, Compose files remain the reference; Kubernetes with multiple replicas — needs a shared job queue and rate-limit store first.
+**Rejected alternatives**: A production Docker Compose file with api/web images (this decision's first version) — not built in this release; Managed PaaS per service — chosen per client later; Kubernetes with multiple replicas — needs a shared job queue and rate-limit store first.
 
 **Cost**: No horizontal scaling of the API without first moving decision runs to a queue and rate limits to a shared store.
 

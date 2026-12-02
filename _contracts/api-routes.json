@@ -367,6 +367,16 @@
     },
     {
       "method": "GET",
+      "endpoint": "/api/cycles/:cycleId/applications",
+      "domain": "enrollment",
+      "auth": "required",
+      "audience": "admin",
+      "prdJustification": "PAGE-008 Cycle Detail: applications list (student, offering, submission timestamp, status, result reason); PRD Cycle Detail 'If no applications: show empty applications state'",
+      "requestSchema": "{ page?: number; pageSize?: number }",
+      "responseSchema": "{ items: { id: string; studentId: string; studentName: string; offeringId: string; disciplineCode: string; disciplineName: string; sectionCode: string; submittedAt: string; status: \"submitted\" | \"canceled\" | \"decision_pending\" | \"enrolled\" | \"rejected\"; reason: \"enrolled\" | \"prerequisite_not_completed\" | \"no_seats_rank_too_low\" | null }[]; page: number; pageSize: number; total: number }"
+    },
+    {
+      "method": "GET",
       "endpoint": "/api/cycles/:cycleId/decision-readiness",
       "domain": "enrollment",
       "auth": "required",

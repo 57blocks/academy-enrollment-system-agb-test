@@ -162,7 +162,8 @@
           "POST /api/cycles/:cycleId/decision-runs",
           "GET /api/decision-runs/:runId",
           "GET /api/cycles/:cycleId/results",
-          "POST /api/cycles/:cycleId/publication"
+          "POST /api/cycles/:cycleId/publication",
+          "GET /api/cycles/:cycleId/applications"
         ],
         "tables": [
           "applications",

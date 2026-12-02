@@ -167,7 +167,7 @@
     },
     {
       "id": "DEC-016",
-      "title": "Deployment: Docker Compose with a single API instance",
+      "title": "Deployment: single API instance and a static web build behind one reverse proxy",
       "domains": [],
       "endpoints": [],
       "tables": [],
