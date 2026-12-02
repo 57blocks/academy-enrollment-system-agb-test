@@ -69,6 +69,19 @@ describe("results, publication and rerun", () => {
     expect((await sec.post(`/api/cycles/${s.cycle.id}/publication`)).status).toBe(200);
   });
 
+  it("publishing refuses results when a completed discipline or a prerequisite changed after the run (409 RESULTS_STALE)", async () => {
+    const s = await makeClosedScenario({ seats: 5, applicants: [{ completedCredits: 110 }] });
+    await runAndWait(s.cycle.id);
+    const pc = `PRQ${uid().slice(0, 6)}`;
+    const prereq = await prisma.discipline.create({ data: { code: pc, codeKey: pc.toLowerCase(), name: "Prereq", creditValue: 4 } });
+    await prisma.disciplinePrerequisite.create({ data: { disciplineId: s.offering.disciplineId, prerequisiteId: prereq.id } });
+    const res = await sec.post(`/api/cycles/${s.cycle.id}/publication`);
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("RESULTS_STALE");
+    await runAndWait(s.cycle.id);
+    expect((await sec.post(`/api/cycles/${s.cycle.id}/publication`)).status).toBe(200);
+  });
+
   it("AT-048 completed unpublished run → correct seat capacity → rerun completes → results come only from the new run; the old run is overwritten and its result rows are deleted", async () => {
     const s = await makeClosedScenario({ seats: 1, applicants: [{ completedCredits: 110 }, { completedCredits: 90 }] });
     const first = await runAndWait(s.cycle.id);

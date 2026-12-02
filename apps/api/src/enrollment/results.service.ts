@@ -2,6 +2,7 @@ import { AppError, COPY, assertTransition } from "@enrollment/shared";
 import { recordAudit } from "../audit/audit.service";
 import { lockCycle } from "../cycles/cycles.service";
 import { prisma, transaction, type Tx } from "../platform/db";
+import { allocate } from "./decision-engine";
 import { runBody } from "./decision.service";
 import { availableSeatsMap } from "./seats";
 
@@ -60,18 +61,51 @@ type SeatSnapshot = Record<string, { seatCapacity: number; availableSeats: numbe
  * must refuse results whose inputs moved since the run: seat figures (capacity or earlier published enrolments)
  * and the credits / grade average each result was ranked on. The secretary reruns the decision instead.
  */
-async function assertInputsUnchanged(tx: Tx, cycleId: string, rawSnapshot: unknown, results: { studentId: string; priorityCompletedCredits: number; priorityGradeAverage: unknown }[]) {
+async function assertInputsUnchanged(tx: Tx, cycleId: string, rawSnapshot: unknown, results: { applicationId: string; studentId: string; priorityCompletedCredits: number; priorityGradeAverage: unknown; decision: string; reason: string; rankPosition: number | null }[]) {
   const stale = () => new AppError(409, "RESULTS_STALE", "Setup or student data changed after the decision ran. Run the decision again before publishing results.");
   const snapshot = (rawSnapshot ?? {}) as SeatSnapshot;
   const seats = await availableSeatsMap(tx, cycleId);
   for (const [offeringId, s] of Object.entries(snapshot)) {
     if ((seats.get(offeringId) ?? 0) !== s.availableSeats) throw stale();
   }
-  const profiles = await tx.academicProfile.findMany({ where: { studentId: { in: [...new Set(results.map((r) => r.studentId))] } } });
+  const profiles = await tx.academicProfile.findMany({
+    where: { studentId: { in: [...new Set(results.map((r) => r.studentId))] } },
+    include: { completedDisciplines: true },
+  });
   const byStudent = new Map(profiles.map((p) => [p.studentId, p]));
   for (const r of results) {
     const p = byStudent.get(r.studentId);
     if (!p || p.completedCredits !== r.priorityCompletedCredits || Number(p.gradeAverage) !== Number(r.priorityGradeAverage)) throw stale();
+  }
+
+  // Completed disciplines and prerequisites also decide eligibility: re-run the pure allocation on current data and
+  // require the same outcome and reason for every application (INV-001 keeps the rules in decision-engine only).
+  const apps = await tx.application.findMany({
+    where: { id: { in: results.map((r) => r.applicationId) } },
+    include: { offering: { include: { discipline: { include: { prerequisites: true } } } } },
+  });
+  const offerings = new Map<string, { offeringId: string; availableSeats: number; prerequisiteIds: string[] }>();
+  for (const a of apps) {
+    offerings.set(a.offeringId, {
+      offeringId: a.offeringId,
+      availableSeats: seats.get(a.offeringId) ?? 0,
+      prerequisiteIds: a.offering.discipline.prerequisites.map((x) => x.prerequisiteId),
+    });
+  }
+  const current = allocate({
+    offerings: [...offerings.values()],
+    applicants: apps.map((a) => ({
+      applicationId: a.id, studentId: a.studentId, offeringId: a.offeringId, submittedAt: a.submittedAt,
+      completedCredits: byStudent.get(a.studentId)?.completedCredits ?? 0,
+      gradeAverage: Number(byStudent.get(a.studentId)?.gradeAverage ?? 0),
+      completedDisciplineIds: (byStudent.get(a.studentId)?.completedDisciplines ?? []).map((d) => d.disciplineId),
+    })),
+  });
+  const now = new Map(current.map((c) => [c.applicationId, c]));
+  if (apps.length !== results.length) throw stale();
+  for (const r of results) {
+    const c = now.get(r.applicationId);
+    if (!c || c.decision !== r.decision || c.reason !== r.reason || c.rankPosition !== r.rankPosition) throw stale();
   }
 }
 
