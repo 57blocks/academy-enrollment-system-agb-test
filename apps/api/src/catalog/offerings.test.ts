@@ -73,7 +73,7 @@ describe("offerings API", () => {
     expect(clash.body.code).toBe("OFFERING_EXISTS");
     const unknown = await sec.patch(`/api/offerings/${b.id}`, { disciplineId: "00000000-0000-4000-8000-000000000000" });
     expect(unknown.status).toBe(400);
-    expect(unknown.body.fieldErrors).toContainEqual({ field: "disciplineId", message: "Select a discipline." });
+    expect(unknown.body.fieldErrors).toContainEqual({ field: "disciplineId", message: "Select a discipline for this offering." });
     const missing = await sec.patch("/api/offerings/00000000-0000-4000-8000-000000000000", { seatCapacity: 3 });
     expect(missing.status).toBe(404);
     expect((await prisma.offering.findUniqueOrThrow({ where: { id: b.id } })).sectionCode).toBe("B");

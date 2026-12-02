@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ApiError } from "../api/client";
+import { retryAfterNetworkError } from "../api/query-client";
 import { COPY } from "../copy";
 import { landingFor } from "../auth/use-session";
 import type { Role } from "../api/services";
@@ -99,39 +100,76 @@ export function NoPermission({ role }: { role?: Role }) {
   );
 }
 
-/** The loading / error / empty anchors of UI_CONTRACT.md, per page. */
-const STATE_IDS: Record<string, { loading: string; error: string; empty?: string }> = {
-  "academic-data": { loading: "academic-data-loading", error: "academic-data-error", empty: "academic-data-empty" },
-  "application-confirmation-status": { loading: "application-confirmation-status-loading", error: "application-confirmation-status-error", empty: "application-confirmation-status-empty" },
-  "applications": { loading: "applications-loading", error: "applications-error" },
-  "audit-log": { loading: "audit-log-loading", error: "audit-log-error" },
-  "available-offerings": { loading: "available-offerings-loading", error: "available-offerings-error" },
-  "cycle-detail": { loading: "cycle-detail-loading", error: "cycle-detail-error", empty: "cycle-detail-empty" },
-  "cycles": { loading: "cycles-loading", error: "cycles-error" },
-  "discipline-detail-edit": { loading: "discipline-detail-edit-loading", error: "discipline-detail-edit-error", empty: "discipline-detail-edit-empty" },
-  "disciplines": { loading: "disciplines-loading", error: "disciplines-error" },
-  "offering-detail-edit": { loading: "offering-detail-edit-loading", error: "offering-detail-edit-error", empty: "offering-detail-edit-empty" },
-  "offering-detail": { loading: "offering-detail-loading", error: "offering-detail-error" },
-  "offerings": { loading: "offerings-loading", error: "offerings-error" },
-  "results": { loading: "results-loading", error: "results-error" },
-  "student-academic-detail-edit": { loading: "student-academic-detail-edit-loading", error: "student-academic-detail-edit-error", empty: "student-academic-detail-edit-empty" },
-  "students": { loading: "students-loading", error: "students-error" },
+/** The loading / error / empty anchors of UI_CONTRACT.md, per page (written out so each id is greppable). */
+const LOADING: Record<string, ReactNode> = {
+  "academic-data": <p data-testid="academic-data-loading" className="text-muted">Loading…</p>,
+  "application-confirmation-status": <p data-testid="application-confirmation-status-loading" className="text-muted">Loading…</p>,
+  "applications": <p data-testid="applications-loading" className="text-muted">Loading…</p>,
+  "audit-log": <p data-testid="audit-log-loading" className="text-muted">Loading…</p>,
+  "available-offerings": <p data-testid="available-offerings-loading" className="text-muted">Loading…</p>,
+  "cycle-detail": <p data-testid="cycle-detail-loading" className="text-muted">Loading…</p>,
+  "cycles": <p data-testid="cycles-loading" className="text-muted">Loading…</p>,
+  "discipline-detail-edit": <p data-testid="discipline-detail-edit-loading" className="text-muted">Loading…</p>,
+  "disciplines": <p data-testid="disciplines-loading" className="text-muted">Loading…</p>,
+  "offering-detail-edit": <p data-testid="offering-detail-edit-loading" className="text-muted">Loading…</p>,
+  "offering-detail": <p data-testid="offering-detail-loading" className="text-muted">Loading…</p>,
+  "offerings": <p data-testid="offerings-loading" className="text-muted">Loading…</p>,
+  "results": <p data-testid="results-loading" className="text-muted">Loading…</p>,
+  "student-academic-detail-edit": <p data-testid="student-academic-detail-edit-loading" className="text-muted">Loading…</p>,
+  "students": <p data-testid="students-loading" className="text-muted">Loading…</p>,
+};
+const ERROR_LINE: Record<string, (message: string) => ReactNode> = {
+  "academic-data": (message) => <p data-testid="academic-data-error" role="alert" className="field-error">{message}</p>,
+  "application-confirmation-status": (message) => <p data-testid="application-confirmation-status-error" role="alert" className="field-error">{message}</p>,
+  "applications": (message) => <p data-testid="applications-error" role="alert" className="field-error">{message}</p>,
+  "audit-log": (message) => <p data-testid="audit-log-error" role="alert" className="field-error">{message}</p>,
+  "available-offerings": (message) => <p data-testid="available-offerings-error" role="alert" className="field-error">{message}</p>,
+  "cycle-detail": (message) => <p data-testid="cycle-detail-error" role="alert" className="field-error">{message}</p>,
+  "cycles": (message) => <p data-testid="cycles-error" role="alert" className="field-error">{message}</p>,
+  "discipline-detail-edit": (message) => <p data-testid="discipline-detail-edit-error" role="alert" className="field-error">{message}</p>,
+  "disciplines": (message) => <p data-testid="disciplines-error" role="alert" className="field-error">{message}</p>,
+  "offering-detail-edit": (message) => <p data-testid="offering-detail-edit-error" role="alert" className="field-error">{message}</p>,
+  "offering-detail": (message) => <p data-testid="offering-detail-error" role="alert" className="field-error">{message}</p>,
+  "offerings": (message) => <p data-testid="offerings-error" role="alert" className="field-error">{message}</p>,
+  "results": (message) => <p data-testid="results-error" role="alert" className="field-error">{message}</p>,
+  "student-academic-detail-edit": (message) => <p data-testid="student-academic-detail-edit-error" role="alert" className="field-error">{message}</p>,
+  "students": (message) => <p data-testid="students-error" role="alert" className="field-error">{message}</p>,
+};
+const EMPTY: Record<string, ReactNode> = {
+  "academic-data": <p data-testid="academic-data-empty" className="card">Nothing found here.</p>,
+  "application-confirmation-status": <p data-testid="application-confirmation-status-empty" className="card">Nothing found here.</p>,
+  "cycle-detail": <p data-testid="cycle-detail-empty" className="card">Nothing found here.</p>,
+  "discipline-detail-edit": <p data-testid="discipline-detail-edit-empty" className="card">Nothing found here.</p>,
+  "offering-detail-edit": <p data-testid="offering-detail-edit-empty" className="card">Nothing found here.</p>,
+  "student-academic-detail-edit": <p data-testid="student-academic-detail-edit-empty" className="card">Nothing found here.</p>,
 };
 
 export function PageState(props: { loading: boolean; error: unknown; testPrefix: string; children: ReactNode }) {
-  const ids = STATE_IDS[props.testPrefix];
-  if (props.loading) return <p data-testid={ids.loading} className="text-muted">Loading…</p>;
-  if (props.error instanceof ApiError && props.error.status === 404 && ids.empty) {
-    return <p data-testid={ids.empty} className="card">Nothing found here.</p>;
+  if (props.loading) return <>{LOADING[props.testPrefix]}</>;
+  if (props.error instanceof ApiError && props.error.status === 404 && EMPTY[props.testPrefix]) {
+    return <>{EMPTY[props.testPrefix]}</>;
   }
   if (props.error) {
+    // A server error (5xx) is worth another try; network failures already have the banner with its own Retry.
+    const serverError = props.error instanceof ApiError && props.error.status >= 500;
+    const message = props.error instanceof Error ? props.error.message : COPY.unexpected;
     return (
-      <p data-testid={ids.error} role="alert" className="field-error">
-        {props.error instanceof Error ? props.error.message : "Something went wrong. Try again."}
-      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        {ERROR_LINE[props.testPrefix](message)}
+        {serverError && <RetryButton />}
+      </div>
     );
   }
   return <>{props.children}</>;
+}
+
+/** Refetches everything on the page after a failed request. */
+export function RetryButton() {
+  return (
+    <button type="button" data-testid="app-retry-btn" className="btn-secondary" onClick={retryAfterNetworkError}>
+      Retry
+    </button>
+  );
 }
 
 export const dateTime = (iso: string) => new Date(iso).toLocaleString();
@@ -154,6 +192,11 @@ export const CYCLE_LABEL_LONG: Record<string, string> = {
 };
 export const APP_LABEL: Record<string, string> = {
   submitted: "Submitted", canceled: "Canceled", decision_pending: "Pending decision", enrolled: "Enrolled", rejected: "Rejected",
+};
+export const ELIGIBILITY_LABEL: Record<string, string> = {
+  eligible: "Eligible: prerequisites completed.",
+  prerequisite_not_completed: "Prerequisites not completed yet.",
+  academic_data_unresolved: "Your academic data needs Secretary review.",
 };
 export const REASON_LABEL: Record<string, string> = {
   enrolled: "You were allocated a seat.",

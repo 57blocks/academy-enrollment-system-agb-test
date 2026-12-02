@@ -49,10 +49,32 @@ type Machines = typeof transitions;
 export type Machine = keyof Machines;
 type StatusOf<M extends Machine> = keyof Machines[M] & string;
 
+/** What users read for a status: never the internal enum name (Q-023: plain copy only). */
+const STATUS_LABELS: Record<string, string> = {
+  draft_setup: "Draft/Setup",
+  open_for_applications: "Open for Applications",
+  closed: "Closed",
+  decision_processing: "Decision Processing",
+  results_published: "Results Published",
+  submitted: "Submitted",
+  canceled: "Canceled",
+  enrolled: "Enrolled",
+  rejected: "Rejected",
+  processing: "Processing",
+  completed_unpublished: "Ready to publish",
+  failed: "Failed",
+  overwritten: "Overwritten",
+  published: "Published",
+  complete: "Complete",
+  needs_secretary_review: "Needs Secretary review",
+};
+const label = (status: string) => STATUS_LABELS[status] ?? status.replace(/_/g, " ");
+const MACHINE_NOUN: Record<Machine, string> = { cycle: "cycle", application: "application", run: "decision run", profile: "academic profile" };
+
 export function assertTransition<M extends Machine>(machine: M, from: StatusOf<M>, to: StatusOf<M>): void {
   const row = (transitions[machine] as Record<string, readonly string[]>)[from];
   if (!row || !row.includes(to)) {
-    throw new AppError(409, "INVALID_TRANSITION", `Cannot change a ${machine} from ${from} to ${to}.`);
+    throw new AppError(409, "INVALID_TRANSITION", `Cannot change a ${MACHINE_NOUN[machine]} from ${label(from)} to ${label(to)}.`);
   }
 }
 

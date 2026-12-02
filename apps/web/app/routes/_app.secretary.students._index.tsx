@@ -16,7 +16,7 @@ export default function Students() {
         ) : (
           <>
             <table className="table card">
-              <thead><tr><th>Student ID</th><th>Name</th><th>Completed credits</th><th>Grade average</th><th>Review status</th></tr></thead>
+              <thead><tr><th>Student ID</th><th>Name</th><th>Completed credits</th><th>Grade average</th><th>Completed prerequisites</th><th>Review status</th></tr></thead>
               <tbody>
                 {items.map((s) => (
                   <tr key={s.studentId} data-testid="students-row">
@@ -24,6 +24,7 @@ export default function Students() {
                     <td>{s.name}</td>
                     <td>{s.completedCredits ?? "—"}</td>
                     <td>{s.gradeAverage ?? "—"}</td>
+                    <td data-testid="students-completed-prerequisites">{s.completedDisciplines.length ? s.completedDisciplines.map((d) => d.code).join(", ") : "—"}</td>
                     <td><span className="badge">{s.reviewStatus === "complete" ? "Complete" : "Needs review"}</span></td>
                   </tr>
                 ))}

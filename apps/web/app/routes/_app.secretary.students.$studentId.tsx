@@ -5,7 +5,8 @@ import { profileSchema } from "@enrollment/shared";
 import { api } from "../api/services";
 import { ApiError } from "../api/client";
 import { useToast } from "../components/Feedback";
-import { DiscardDialog, EditLockBanner, PageState } from "../components/ui";
+import { COPY } from "../copy";
+import { DiscardDialog, EditLockBanner, PageState, dateTime } from "../components/ui";
 import { useEditLocked } from "../hooks";
 
 export default function StudentEdit() {
@@ -71,14 +72,20 @@ export default function StudentEdit() {
   const edit = <T,>(set: (v: T) => void) => (v: T) => (markDirty(true), setErrors([]), set(v));
   const cancel = () => (dirty ? setConfirmDiscard(true) : navigate("/secretary/students"));
   const s = detail.data;
+  // Saving incomplete data is allowed (AC-009), but the Secretary is told which required field is still missing (R-327, R-328).
+  const missing = s ? ([s.completedCredits === null && COPY.creditsRequired, s.gradeAverage === null && COPY.gradeRequired] as (string | false)[]).filter((m): m is string => !!m) : [];
 
   return (
     <div className="flex max-w-xl flex-col gap-4">
-      <h1>Student Academic Data{s ? `: ${s.name}` : ""}</h1>
+      <h1>Student Academic Data{s ? `: ${s.name} (${s.studentId})` : ""}</h1>
       {locked && <EditLockBanner />}
       <PageState loading={detail.isPending} error={detail.error} testPrefix="student-academic-detail-edit">
         <form className="card flex flex-col gap-4" noValidate onSubmit={(e) => (e.preventDefault(), submit())}>
           <p>Review status: <span data-testid="student-academic-detail-edit-review-status" className="badge">{s?.reviewStatus === "complete" ? "Complete" : "Needs review"}</span></p>
+          <p data-testid="student-academic-detail-edit-updated" className="text-muted">Last updated: {s?.updatedAt ? dateTime(s.updatedAt) : "not updated yet"}</p>
+          {missing.length > 0 && (
+            <div data-testid="student-academic-detail-edit-missing" role="status" className="field-error">{missing.map((m) => <p key={m}>{m}</p>)}</div>
+          )}
           <label className="flex flex-col gap-1">Completed credits
             <input data-testid="student-academic-detail-edit-completed-credits-input" className="field" inputMode="numeric" value={credits} disabled={locked} onChange={(e) => edit(setCredits)(e.target.value)} />
           </label>

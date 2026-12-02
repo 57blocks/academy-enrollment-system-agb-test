@@ -1,7 +1,10 @@
 import { z } from "zod";
+import { COPY } from "../errors";
 import { uuid } from "./helpers";
 
 export const MSG = {
+  creditsRequired: COPY.creditsRequired,
+  gradeRequired: COPY.gradeRequired,
   credits: "Completed credits must be a whole number of 0 or more.",
   grade: "Grade average must be between 0 and 10.",
   creditsMax: "Completed credits must not exceed 100000.",

@@ -1,11 +1,11 @@
 import { Prisma, type EnrollmentCycle } from "@prisma/client";
 import { AppError, COPY, assertTransition, cycleCreateSchema, cycleStatusSchema, cycleUpdateSchema, parseBody } from "@enrollment/shared";
 import { cycleValidation } from "@enrollment/shared";
-import { prisma, transaction, type Tx } from "../platform/db";
+import { prisma, transaction, type Db, type Tx } from "../platform/db";
 import { assertNotLocked } from "../platform/edit-lock";
 import { pageOf, parsePage } from "../platform/pagination";
 
-export const cycleBody = (c: EnrollmentCycle) => ({
+export const cycleBody = (c: EnrollmentCycle, hasUnpublishedResults = false) => ({
   id: c.id,
   cycleNumber: c.cycleNumber,
   academicPeriod: c.academicPeriod,
@@ -13,7 +13,16 @@ export const cycleBody = (c: EnrollmentCycle) => ({
   applicationEndAt: c.applicationEndAt.toISOString(),
   decisionActionDate: c.decisionActionDate?.toISOString() ?? null,
   status: c.status,
+  /** A completed, not yet published decision run exists: the next action of a Closed cycle is Publish, not Run Decision. */
+  hasUnpublishedResults,
 });
+
+/** The ids (among `cycleIds`) that have a completed unpublished decision run. */
+async function withUnpublishedResults(db: Db, cycleIds: string[]): Promise<Set<string>> {
+  if (!cycleIds.length) return new Set();
+  const runs = await db.decisionRun.findMany({ where: { cycleId: { in: cycleIds }, status: "completed_unpublished" }, select: { cycleId: true } });
+  return new Set(runs.map((r) => r.cycleId));
+}
 
 const taken = () => new AppError(409, "CYCLE_NUMBER_TAKEN", COPY.cycleNumberTaken, [{ field: "cycleNumber", message: COPY.cycleNumberTaken }]);
 const notFound = () => new AppError(404, "NOT_FOUND", COPY.notFound);
@@ -51,7 +60,7 @@ export async function createCycle(raw: unknown) {
 export async function getCycle(id: string) {
   const c = await prisma.enrollmentCycle.findUnique({ where: { id } });
   if (!c) throw notFound();
-  return cycleBody(c);
+  return cycleBody(c, (await withUnpublishedResults(prisma, [id])).has(id));
 }
 
 export async function listCycles(query: Record<string, unknown>) {
@@ -60,7 +69,8 @@ export async function listCycles(query: Record<string, unknown>) {
     prisma.enrollmentCycle.findMany({ orderBy: [{ academicPeriod: "asc" }, { cycleNumber: "asc" }], skip: p.skip, take: p.take }),
     prisma.enrollmentCycle.count(),
   ]);
-  return pageOf(rows.map(cycleBody), total, p);
+  const ready = await withUnpublishedResults(prisma, rows.map((c) => c.id));
+  return pageOf(rows.map((c) => cycleBody(c, ready.has(c.id))), total, p);
 }
 
 export async function updateCycle(id: string, raw: unknown) {
@@ -90,7 +100,7 @@ export async function updateCycle(id: string, raw: unknown) {
         },
       });
     });
-    return cycleBody(updated);
+    return getCycle(updated.id);
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw taken();
     throw e;
@@ -115,5 +125,5 @@ export async function changeCycleStatus(id: string, raw: unknown) {
     }
     return tx.enrollmentCycle.update({ where: { id }, data: { status } });
   });
-  return cycleBody(updated);
+  return getCycle(updated.id);
 }

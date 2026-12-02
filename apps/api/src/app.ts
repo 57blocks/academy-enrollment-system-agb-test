@@ -5,6 +5,8 @@ import Fastify, { type FastifyInstance } from "fastify";
 import cookie from "@fastify/cookie";
 import { loadRootEnv } from "./env";
 import { installErrorHandler } from "./platform/error-handler";
+import { assertSafeProductionConfig } from "./platform/production-config";
+import { installInputGuard, installRequestDeadline } from "./platform/request-guards";
 import { registerSecurity } from "./platform/security";
 import { LoginLimiter } from "./auth/login-limiter";
 import { allocate as realAllocate } from "./enrollment/decision-engine";
@@ -42,6 +44,7 @@ async function routeFiles(root: string): Promise<string[]> {
 
 export async function buildApp(options: AppOptions = {}): Promise<FastifyInstance> {
   loadRootEnv();
+  assertSafeProductionConfig();
   const trustProxy = process.env.TRUST_PROXY === "true";
   const app = Fastify({ logger: options.logger ?? false, trustProxy, bodyLimit: 1_048_576 });
 
@@ -50,6 +53,8 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   app.decorate("loginLimiter", new LoginLimiter(opts.clock));
 
   installErrorHandler(app);
+  installRequestDeadline(app);
+  installInputGuard(app);
   await app.register(cookie);
   await registerSecurity(app);
 

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { AppError, COPY } from "@enrollment/shared";
 import { prisma } from "../platform/db";
+import { sessionCookieSecure } from "../platform/production-config";
 
 export const SESSION_COOKIE = "session";
 export const SESSION_TTL_MS = 12 * 3_600_000;
@@ -31,7 +32,7 @@ export function setSessionCookie(reply: FastifyReply, token: string): void {
   reply.setCookie(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.SESSION_COOKIE_SECURE === "true",
+    secure: sessionCookieSecure(),
     path: "/",
     maxAge: SESSION_TTL_MS / 1000,
   });

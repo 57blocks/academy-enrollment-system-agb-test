@@ -31,5 +31,5 @@ export const cycleUpdateSchema = z.object({
 });
 
 export const cycleStatusSchema = z.object({
-  status: z.enum(["open_for_applications", "closed"], { errorMap: () => ({ message: "Choose open_for_applications or closed." }) }),
+  status: z.enum(["open_for_applications", "closed"], { errorMap: () => ({ message: "Choose whether to open or to close applications." }) }),
 });

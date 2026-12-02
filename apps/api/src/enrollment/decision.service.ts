@@ -12,6 +12,8 @@ export const RUN_TIMEOUT_MS = 10 * 60_000;
 export interface RunOptions {
   allocate: (input: { offerings: AllocOffering[]; applicants: AllocApplicant[] }) => AllocationResult[];
   decisionJobDelayMs: number;
+  /** Where the raw cause of a failed run goes: the log, never the API response. */
+  log?: { error: (obj: object, msg?: string) => void };
 }
 
 export const runBody = (r: { id: string; cycleId: string; status: string; startedAt: Date; completedAt: Date | null; failureMessage: string | null }) => ({
@@ -97,6 +99,12 @@ async function executeRun(runId: string, options: RunOptions): Promise<void> {
       include: { student: { include: { academicProfile: { include: { completedDisciplines: true } } } }, offering: { include: { discipline: { include: { prerequisites: true } } } } },
     });
     const seats = await availableSeatsMap(prisma, cycleId);
+    // What this run allocates against, kept with the run: a capacity edit after the run must not change what its results show.
+    const cycleRow = await prisma.enrollmentCycle.findUniqueOrThrow({ where: { id: cycleId } });
+    const periodOfferings = await prisma.offering.findMany({ where: { academicPeriod: cycleRow.academicPeriod }, select: { id: true, seatCapacity: true } });
+    const seatSnapshot: Prisma.InputJsonObject = Object.fromEntries(
+      periodOfferings.map((o) => [o.id, { seatCapacity: o.seatCapacity, availableSeats: seats.get(o.id) ?? 0 }]),
+    );
     const offerings = new Map<string, AllocOffering>();
     const applicants: AllocApplicant[] = [];
     const snapshots = new Map<string, { credits: number; grade: number }>();
@@ -118,7 +126,7 @@ async function executeRun(runId: string, options: RunOptions): Promise<void> {
     const results = options.allocate({ offerings: [...offerings.values()], applicants });
 
     await transaction(async (tx) => {
-      const claimed = await tx.decisionRun.updateMany({ where: { id: runId, status: "processing" }, data: { status: "completed_unpublished", completedAt: new Date() } });
+      const claimed = await tx.decisionRun.updateMany({ where: { id: runId, status: "processing" }, data: { status: "completed_unpublished", completedAt: new Date(), seatSnapshot } });
       if (claimed.count === 0) return; // the watchdog already failed this run
       const previous = await tx.decisionRun.findMany({ where: { cycleId, status: "completed_unpublished", id: { not: runId } } });
       for (const p of previous) {
@@ -141,7 +149,9 @@ async function executeRun(runId: string, options: RunOptions): Promise<void> {
       await tx.editLock.deleteMany({ where: { decisionRunId: runId } });
     });
   } catch (e) {
-    await failRun(runId, e instanceof Error && e.message ? e.message : "The decision engine failed.");
+    // The cause (driver text, file paths, code excerpts) stays in the log; the run keeps the plain PRD sentence.
+    options.log?.error({ err: e, runId }, "decision run failed");
+    await failRun(runId, COPY.runFailed);
   }
 }
 

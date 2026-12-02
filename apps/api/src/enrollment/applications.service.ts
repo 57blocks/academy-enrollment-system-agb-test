@@ -103,7 +103,9 @@ export async function cancel(studentId: string, id: string) {
 /** GET /api/student/offerings: offerings of every open cycle's period that still have seats (Q-022). */
 export async function browseOfferings(studentId: string) {
   const cycles = await prisma.enrollmentCycle.findMany({ where: { status: "open_for_applications" }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
-  if (!cycles.length) return { cycle: null, items: [] };
+  if (!cycles.length) return { cycle: null, cycles: [], items: [] };
+  const profile = await prisma.academicProfile.findUnique({ where: { studentId }, include: { completedDisciplines: true } });
+  const completed = new Set(profile?.completedDisciplines.map((d) => d.disciplineId));
   const items = [];
   for (const cycle of cycles) {
     const seats = await availableSeatsMap(prisma, cycle.id);
@@ -122,12 +124,28 @@ export async function browseOfferings(studentId: string) {
         disciplineName: o.discipline.name,
         academicPeriod: o.academicPeriod,
         sectionCode: o.sectionCode,
+        cycleId: cycle.id,
+        cycleNumber: cycle.cycleNumber,
         prerequisites: o.discipline.prerequisites.map((p) => ({ code: p.prerequisite.code, name: p.prerequisite.name })),
+        eligibility: eligibilityOf(profile, completed, o.discipline.prerequisites.map((p) => p.prerequisiteId)),
         myApplication: own ? { id: own.id, status: effectiveStatus(own.status, cycle.status) } : null,
       });
     }
   }
-  return { cycle: cycleSummary(cycles[0]), items };
+  // `cycle` stays the first open cycle (contract); `cycles` lists every open one — each offering row names its own period and cycle.
+  return { cycle: cycleSummary(cycles[0]), cycles: cycles.map(cycleSummary), items };
+}
+
+export type Eligibility = "eligible" | "prerequisite_not_completed" | "academic_data_unresolved";
+
+/** The eligibility summary shown on Available Offerings (same rule the decision run applies, Q-012: direct prerequisites only). */
+function eligibilityOf(
+  profile: { reviewStatus: string; completedCredits: number | null; gradeAverage: unknown } | null,
+  completed: Set<string>,
+  prerequisiteIds: string[],
+): Eligibility {
+  if (!profile || profile.reviewStatus !== "complete" || profile.completedCredits === null || profile.gradeAverage === null) return "academic_data_unresolved";
+  return prerequisiteIds.every((id) => completed.has(id)) ? "eligible" : "prerequisite_not_completed";
 }
 
 const cycleSummary = (c: { id: string; cycleNumber: number; academicPeriod?: string; status: string; applicationStartAt: Date; applicationEndAt: Date }) => ({
@@ -159,6 +177,41 @@ export async function offeringDetail(studentId: string, offeringId: string) {
     prerequisites: o.discipline.prerequisites.map((p) => ({ code: p.prerequisite.code, name: p.prerequisite.name })),
     cycle: cycle ? cycleSummary(cycle) : null,
     canApply,
+    // Enrolled by an earlier published cycle of the period (Q-009): the detail says so instead of "not open".
+    alreadyEnrolled: enrolled,
     myApplication: mine && cycle ? { id: mine.id, status: effectiveStatus(mine.status, cycle.status) } : null,
   };
+}
+
+/** GET /api/cycles/:cycleId/applications — what the Secretary sees of a cycle's applications, before and after a decision run. */
+export async function listCycleApplications(cycleId: string, query: Record<string, unknown>) {
+  const cycle = await prisma.enrollmentCycle.findUnique({ where: { id: cycleId } });
+  if (!cycle) throw notFound();
+  const p = parsePage(query);
+  const [rows, total] = await Promise.all([
+    prisma.application.findMany({
+      where: { cycleId },
+      orderBy: [{ submittedAt: "asc" }, { id: "asc" }],
+      skip: p.skip,
+      take: p.take,
+      include: { student: true, offering: { include: { discipline: true } } },
+    }),
+    prisma.application.count({ where: { cycleId } }),
+  ]);
+  return pageOf(
+    rows.map((a) => ({
+      id: a.id,
+      studentId: a.studentId,
+      studentName: a.student.name,
+      offeringId: a.offeringId,
+      disciplineCode: a.offering.discipline.code,
+      disciplineName: a.offering.discipline.name,
+      sectionCode: a.offering.sectionCode,
+      submittedAt: a.submittedAt.toISOString(),
+      status: effectiveStatus(a.status, cycle.status),
+      reason: a.reason,
+    })),
+    total,
+    p,
+  );
 }

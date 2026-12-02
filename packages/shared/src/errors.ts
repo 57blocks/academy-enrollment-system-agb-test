@@ -47,4 +47,11 @@ export const COPY = {
   notFound: "Not found.",
   forbidden: "You do not have permission to do that.",
   unauthenticated: "Sign in to continue.",
+  unavailable: "The service is temporarily unavailable. Try again.",
+  unexpected: "Something went wrong. Try again.",
+  requestUnreadable: "The request could not be read.",
+  unsupportedCharacters: "Remove unsupported characters.",
+  circularPrerequisite: "A discipline cannot require a discipline that already requires it.",
+  creditsRequired: "Completed credits are required before running the decision.",
+  gradeRequired: "Grade average is required before running the decision.",
 } as const;

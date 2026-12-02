@@ -5,7 +5,7 @@ import { api } from "../api/services";
 import { ApiError, errorMessage } from "../api/client";
 import { COPY } from "../copy";
 import { useToast } from "../components/Feedback";
-import { CYCLE_LABEL_LONG, DiscardDialog, EditLockBanner, PageState, keepIsoIfUnchanged, toLocalInput } from "../components/ui";
+import { APP_LABEL, CYCLE_LABEL_LONG, ConfirmDialog, DiscardDialog, EditLockBanner, PageState, Pagination, dateTime, keepIsoIfUnchanged, toLocalInput, usePageParam } from "../components/ui";
 import { useEditLocked } from "../hooks";
 
 export default function CycleDetail() {
@@ -24,6 +24,29 @@ export default function CycleDetail() {
     queryFn: ({ signal }) => api.enrollment.results(cycleId, signal),
     enabled: !isNew && !!status && status !== "draft_setup" && status !== "open_for_applications",
     refetchInterval: (q) => (q.state.data?.latestRun?.status === "processing" ? 2000 : false),
+  });
+
+  const appPage = usePageParam();
+  const offeringsQ = useQuery({
+    queryKey: ["secretary", "cycle-offerings", detail.data?.academicPeriod],
+    queryFn: ({ signal }) => api.catalog.offeringsOfPeriod(detail.data!.academicPeriod, signal),
+    enabled: !isNew && !!detail.data,
+  });
+  const appsQ = useQuery({
+    queryKey: ["secretary", "cycle-applications", cycleId, appPage],
+    queryFn: ({ signal }) => api.cycles.applications(cycleId, appPage, signal),
+    enabled: !isNew && !!detail.data,
+  });
+  const [confirmPublish, setConfirmPublish] = useState(false);
+  const publish = useMutation({
+    mutationFn: () => api.enrollment.publish(cycleId),
+    onSuccess: async () => {
+      setConfirmPublish(false);
+      setErrors([]);
+      await refresh();
+      toast("Results published and locked.");
+    },
+    onError: (e) => (setConfirmPublish(false), showError(e)),
   });
 
   const [number, setNumber] = useState("");
@@ -139,12 +162,58 @@ export default function CycleDetail() {
             {status === "closed" && (
               <button type="button" data-testid="cycle-detail-run-decision-btn" className="btn-primary" disabled={locked || run.isPending} onClick={() => run.mutate()}>Run Decision</button>
             )}
+            {status === "closed" && detail.data?.hasUnpublishedResults && (
+              <button type="button" data-testid="cycle-detail-publish-results-btn" className="btn-primary" disabled={locked || publish.isPending} onClick={() => setConfirmPublish(true)}>Publish Results</button>
+            )}
             {(status === "closed" || status === "decision_processing" || status === "results_published") && (
               <Link data-testid="cycle-detail-view-results-link" to={`/secretary/results?cycleId=${cycleId}`} className="btn-secondary">View results</Link>
             )}
           </div>
         </form>
+        {!isNew && detail.data && (
+          <>
+            <section className="card flex flex-col gap-2">
+              <h2>Offerings in {detail.data.academicPeriod}</h2>
+              {offeringsQ.data?.length ? (
+                <ul data-testid="cycle-detail-offerings">
+                  {offeringsQ.data.map((o) => (
+                    <li key={o.id} data-testid="cycle-detail-offering-row">{o.disciplineCode} — {o.disciplineName}, section {o.sectionCode} ({o.seatCapacity} seats)</li>
+                  ))}
+                </ul>
+              ) : <p data-testid="cycle-detail-offerings-empty" className="text-muted">No offerings for this period yet.</p>}
+            </section>
+            <section className="card flex flex-col gap-2">
+              <h2>Applications</h2>
+              {(appsQ.data?.total ?? 0) === 0 ? (
+                <p data-testid="cycle-detail-applications-empty" className="text-muted">No applications yet.</p>
+              ) : (
+                <>
+                  <table className="table">
+                    <thead><tr><th>Student</th><th>Offering</th><th>Submitted</th><th>Status</th></tr></thead>
+                    <tbody>
+                      {appsQ.data!.items.map((a) => (
+                        <tr key={a.id} data-testid="cycle-detail-application-row">
+                          <td>{a.studentName} ({a.studentId})</td>
+                          <td>{a.disciplineCode} {a.sectionCode}</td>
+                          <td>{dateTime(a.submittedAt)}</td>
+                          <td>{APP_LABEL[a.status] ?? a.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <Pagination total={appsQ.data!.total} testId="cycle-detail-applications-pagination-btn" />
+                </>
+              )}
+            </section>
+          </>
+        )}
       </PageState>
+      {confirmPublish && (
+        <ConfirmDialog
+          testId="cycle-detail-publish-confirmation-modal" message="Publish results for this cycle? Published results are final and cannot be changed."
+          confirmLabel="Publish" cancelLabel="Cancel" onConfirm={() => publish.mutate()} onCancel={() => setConfirmPublish(false)}
+        />
+      )}
       {confirmDiscard && <DiscardDialog onKeep={() => setConfirmDiscard(false)} onDiscard={() => navigate("/secretary/cycles")} />}
     </div>
   );

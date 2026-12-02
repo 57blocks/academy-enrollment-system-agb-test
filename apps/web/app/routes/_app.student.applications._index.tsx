@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "../api/services";
-import { APP_LABEL, PageState, Pagination, dateTime, usePageParam } from "../components/ui";
+import { APP_LABEL, PageState, REASON_LABEL, Pagination, dateTime, usePageParam } from "../components/ui";
 
 export default function MyApplications() {
   const page = usePageParam();
@@ -26,6 +26,7 @@ export default function MyApplications() {
                       {a.disciplineCode}-{a.sectionCode} {a.disciplineName}
                     </Link>
                     <p className="text-muted">{a.academicPeriod} · cycle {a.cycleNumber} · {dateTime(a.submittedAt)}</p>
+                    {a.status === "rejected" && a.reason && <p data-testid="applications-reason" className="text-muted">{REASON_LABEL[a.reason]}</p>}
                   </div>
                   <span className="badge">{APP_LABEL[a.status]}</span>
                 </li>

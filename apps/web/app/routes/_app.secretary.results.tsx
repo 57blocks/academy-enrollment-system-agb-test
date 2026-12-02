@@ -17,8 +17,8 @@ export default function Results() {
   const [confirm, setConfirm] = useState(false);
   const [blocker, setBlocker] = useState<string | null>(null);
 
-  const cycles = useQuery({ queryKey: ["secretary", "cycles-for-results"], queryFn: ({ signal }) => api.cycles.list(1, signal) });
-  const list = cycles.data?.items ?? [];
+  const cycles = useQuery({ queryKey: ["secretary", "cycles-for-results"], queryFn: ({ signal }) => api.cycles.all(signal) });
+  const list = cycles.data ?? [];
   const chosen = params.get("cycleId") ?? list.find((c) => c.status !== "draft_setup" && c.status !== "open_for_applications")?.id ?? list[0]?.id;
   const inList = list.find((c) => c.id === chosen);
   // A cycle outside the first page (or reached via ?cycleId=) is fetched by id.
@@ -51,6 +51,8 @@ export default function Results() {
 
   const closed = data?.cycleStatus === "closed";
   const hasResult = data?.resultsRunStatus === "completed_unpublished";
+  const enrolledCount = (data?.offerings ?? []).reduce((n, o) => n + o.enrolled.length, 0);
+  const rejectedCount = (data?.offerings ?? []).reduce((n, o) => n + o.rejected.length, 0);
   const blocks = (data?.offerings ?? []).filter((o) => o.enrolled.length || o.rejected.length);
 
   return (
@@ -75,6 +77,9 @@ export default function Results() {
           <>
             <div className="card flex flex-wrap items-center gap-4">
               <p>Run status: <span data-testid="results-run-status" className="badge">{run ? RUN_LABEL[run.status] : "No run yet"}</span></p>
+              {run && run.status !== "failed" && run.status !== "processing" && (
+                <p data-testid="results-counts" className="text-muted">Enrolled: {enrolledCount} · Rejected: {rejectedCount}</p>
+              )}
               {run?.status === "failed" && <p className="field-error">Decision run failed. No results were changed. Run the decision again.</p>}
               {closed && !hasResult && (
                 <button type="button" data-testid="results-run-decision-btn" className="btn-primary" disabled={start.isPending} onClick={() => start.mutate()}>Run Decision</button>

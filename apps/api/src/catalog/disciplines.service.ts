@@ -28,6 +28,33 @@ async function checkPrerequisites(db: Db, ids: string[], selfId?: string): Promi
   if (found !== unique.length) {
     throw new AppError(400, "VALIDATION_ERROR", MSG.prerequisites, [{ field: "prerequisiteIds", message: MSG.prerequisites }]);
   }
+  if (selfId) await assertNoCycle(db, selfId, unique);
+}
+
+/** Advisory-lock key serialising prerequisite edits, so two concurrent edits cannot each close half of a loop. */
+const PREREQUISITE_GRAPH_LOCK = 7_301_002;
+
+/**
+ * A requires B and B requires A (or any longer loop) means neither can ever be completed first. Walks the existing
+ * prerequisite edges upwards from the proposed prerequisites; reaching `selfId` closes a loop.
+ */
+async function assertNoCycle(db: Db, selfId: string, proposed: string[]): Promise<void> {
+  const seen = new Set<string>();
+  let frontier = proposed;
+  while (frontier.length) {
+    const edges = await db.disciplinePrerequisite.findMany({ where: { disciplineId: { in: frontier } }, select: { prerequisiteId: true } });
+    const next: string[] = [];
+    for (const { prerequisiteId } of edges) {
+      if (prerequisiteId === selfId) {
+        throw new AppError(400, "CIRCULAR_PREREQUISITE", COPY.circularPrerequisite, [{ field: "prerequisiteIds", message: COPY.circularPrerequisite }]);
+      }
+      if (!seen.has(prerequisiteId)) {
+        seen.add(prerequisiteId);
+        next.push(prerequisiteId);
+      }
+    }
+    frontier = next;
+  }
 }
 
 const taken = () => new AppError(409, "DISCIPLINE_CODE_TAKEN", COPY.disciplineCodeTaken, [{ field: "code", message: COPY.disciplineCodeTaken }]);
@@ -83,7 +110,10 @@ export async function updateDiscipline(actorId: string, id: string, raw: unknown
         const clash = await tx.discipline.findUnique({ where: { codeKey: body.code.toLowerCase() } });
         if (clash && clash.id !== id) throw taken();
       }
-      if (body.prerequisiteIds) await checkPrerequisites(tx, body.prerequisiteIds, id);
+      if (body.prerequisiteIds) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${PREREQUISITE_GRAPH_LOCK}::bigint)`;
+        await checkPrerequisites(tx, body.prerequisiteIds, id);
+      }
       await tx.discipline.update({
         where: { id },
         data: {

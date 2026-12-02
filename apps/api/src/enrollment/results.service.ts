@@ -19,22 +19,25 @@ export async function cycleResults(cycleId: string) {
     include: { discipline: true },
     orderBy: [{ discipline: { codeKey: "asc" } }, { sectionCode: "asc" }],
   });
+  // Seat figures are the ones the shown run allocated against; offerings the run did not see (created later) show the live values.
+  const snapshot = (shown?.seatSnapshot ?? {}) as Record<string, { seatCapacity: number; availableSeats: number }>;
   const rank = (a: number | null, b: number | null) => (a ?? Infinity) - (b ?? Infinity);
   return {
     cycleId,
     cycleStatus: cycle.status,
-    latestRun: latest ? runBody(latest) : null,
+    // Once published, the run that counts is the published one: an earlier failed rerun is history, not the status.
+    latestRun: cycle.status === "results_published" && shown ? runBody(shown) : latest ? runBody(latest) : null,
     /** Status of the run whose results are listed below (a failed rerun leaves the earlier results in place, Q-018). */
     resultsRunStatus: shown ? (shown.status as "completed_unpublished" | "published") : null,
     offerings: offerings.map((o) => {
       const mine = results.filter((r) => r.offeringId === o.id);
       const enrolled = mine.filter((r) => r.decision === "enrolled").sort((a, b) => rank(a.rankPosition, b.rankPosition));
-      const availableSeats = seats.get(o.id) ?? 0;
+      const availableSeats = snapshot[o.id]?.availableSeats ?? seats.get(o.id) ?? 0;
       return {
         offeringId: o.id,
         disciplineCode: o.discipline.code,
         sectionCode: o.sectionCode,
-        seatCapacity: o.seatCapacity,
+        seatCapacity: snapshot[o.id]?.seatCapacity ?? o.seatCapacity,
         availableSeats,
         remainingSeats: Math.max(0, availableSeats - enrolled.length),
         enrolled: enrolled.map((r) => ({

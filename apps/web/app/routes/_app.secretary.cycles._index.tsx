@@ -33,6 +33,17 @@ export default function CycleDashboard() {
                     <td>{dateTime(c.applicationStartAt)} – {dateTime(c.applicationEndAt)}</td>
                     <td><span className="badge">{CYCLE_LABEL[c.status]}</span></td>
                     <td>
+                      {c.status === "closed" && (
+                        <Link data-testid="cycles-row-action-link" to={`/secretary/cycles/${c.id}`} className="btn-secondary mr-2">
+                          {c.hasUnpublishedResults ? "Publish Results" : "Run Decision"}
+                        </Link>
+                      )}
+                      {c.status === "open_for_applications" && (
+                        <Link data-testid="cycles-row-action-link" to={`/secretary/cycles/${c.id}`} className="btn-secondary mr-2">Close applications</Link>
+                      )}
+                      {c.status === "draft_setup" && (
+                        <Link data-testid="cycles-row-action-link" to={`/secretary/cycles/${c.id}`} className="btn-secondary mr-2">Open applications</Link>
+                      )}
                       {unresolved.has(c.id) && (
                         <span data-testid="cycles-unresolved-indicator" className="text-warning">
                           Unresolved academic data —{" "}

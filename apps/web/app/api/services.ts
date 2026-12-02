@@ -10,14 +10,16 @@ export type Reason = "enrolled" | "prerequisite_not_completed" | "no_seats_rank_
 export interface Discipline { id: string; code: string; name: string; creditValue: number; prerequisiteCount: number }
 export interface DisciplineDetail { id: string; code: string; name: string; creditValue: number; prerequisites: { id: string; code: string; name: string }[] }
 export interface Offering { id: string; disciplineId: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; seatCapacity: number }
-export interface StudentRow { studentId: string; name: string; completedCredits: number | null; gradeAverage: number | null; reviewStatus: "complete" | "needs_secretary_review" }
+export interface StudentRow { studentId: string; name: string; completedCredits: number | null; gradeAverage: number | null; completedDisciplines: { id: string; code: string; name: string }[]; reviewStatus: "complete" | "needs_secretary_review" }
 export interface StudentDetail extends StudentRow { completedDisciplines: { id: string; code: string; name: string }[]; updatedAt: string | null }
-export interface Cycle { id: string; cycleNumber: number; academicPeriod: string; applicationStartAt: string; applicationEndAt: string; decisionActionDate: string | null; status: CycleStatus }
+export interface Cycle { id: string; cycleNumber: number; academicPeriod: string; applicationStartAt: string; applicationEndAt: string; decisionActionDate: string | null; status: CycleStatus; hasUnpublishedResults?: boolean }
+export interface CycleApplication { id: string; studentId: string; studentName: string; offeringId: string; disciplineCode: string; disciplineName: string; sectionCode: string; submittedAt: string; status: AppStatus; reason: Reason | null }
+export type Eligibility = "eligible" | "prerequisite_not_completed" | "academic_data_unresolved";
 export interface Run { id: string; cycleId: string; status: RunStatus; startedAt: string; completedAt: string | null; failureMessage: string | null }
 export interface StudentApplication { id: string; offeringId: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; cycleId: string; cycleNumber: number; submittedAt: string; status: AppStatus; reason: Reason | null }
-export interface BrowseOffering { id: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; prerequisites: { code: string; name: string }[]; myApplication: { id: string; status: AppStatus } | null }
+export interface BrowseOffering { id: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; cycleId?: string; cycleNumber?: number; eligibility?: Eligibility; prerequisites: { code: string; name: string }[]; myApplication: { id: string; status: AppStatus } | null }
 export interface CycleSummary { id: string; cycleNumber: number; academicPeriod?: string; status: CycleStatus; applicationStartAt: string; applicationEndAt: string }
-export interface OfferingDetail { id: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; prerequisites: { code: string; name: string }[]; cycle: CycleSummary | null; canApply: boolean; myApplication: { id: string; status: AppStatus } | null }
+export interface OfferingDetail { id: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; prerequisites: { code: string; name: string }[]; cycle: CycleSummary | null; canApply: boolean; alreadyEnrolled?: boolean; myApplication: { id: string; status: AppStatus } | null }
 export interface ResultsOffering {
   offeringId: string; disciplineCode: string; sectionCode: string; seatCapacity: number; availableSeats: number; remainingSeats: number;
   enrolled: { applicationId: string; studentId: string; name: string; rankPosition: number; completedCredits: number; gradeAverage: number; submittedAt: string }[];
@@ -53,6 +55,15 @@ export const api = {
     createDiscipline: (b: unknown) => post<DisciplineDetail>("/api/disciplines", b),
     updateDiscipline: (id: string, b: unknown) => patch<DisciplineDetail>(`/api/disciplines/${id}`, b),
     offerings: (page = 1, signal?: AbortSignal) => get<Page<Offering>>(`/api/offerings${qs({ page })}`, signal),
+    /** Every offering of one academic period (the offerings a cycle covers, Q-004): walks all pages. */
+    offeringsOfPeriod: async (academicPeriod: string, signal?: AbortSignal) => {
+      const out: Offering[] = [];
+      for (let page = 1; ; page++) {
+        const res = await get<Page<Offering>>(`/api/offerings${qs({ page, pageSize: 50, academicPeriod })}`, signal);
+        out.push(...res.items);
+        if (out.length >= res.total || res.items.length === 0) return out;
+      }
+    },
     offering: (id: string, signal?: AbortSignal) => get<Offering>(`/api/offerings/${id}`, signal),
     createOffering: (b: unknown) => post<Offering>("/api/offerings", b),
     updateOffering: (id: string, b: unknown) => patch<Offering>(`/api/offerings/${id}`, b),
@@ -65,14 +76,24 @@ export const api = {
   },
   cycles: {
     list: (page = 1, signal?: AbortSignal) => get<Page<Cycle>>(`/api/cycles${qs({ page, pageSize: 50 })}`, signal),
+    /** Every cycle (selectors): walks all pages so none past the first 50 is unreachable. */
+    all: async (signal?: AbortSignal) => {
+      const out: Cycle[] = [];
+      for (let page = 1; ; page++) {
+        const res = await get<Page<Cycle>>(`/api/cycles${qs({ page, pageSize: 50 })}`, signal);
+        out.push(...res.items);
+        if (out.length >= res.total || res.items.length === 0) return out;
+      }
+    },
     get: (id: string, signal?: AbortSignal) => get<Cycle>(`/api/cycles/${id}`, signal),
+    applications: (id: string, page = 1, signal?: AbortSignal) => get<Page<CycleApplication>>(`/api/cycles/${id}/applications${qs({ page })}`, signal),
     create: (b: unknown) => post<Cycle>("/api/cycles", b),
     update: (id: string, b: unknown) => patch<Cycle>(`/api/cycles/${id}`, b),
     setStatus: (id: string, status: "open_for_applications" | "closed") => patch<Cycle>(`/api/cycles/${id}/status`, { status }),
     readiness: (id: string, signal?: AbortSignal) => get<{ cycleId: string; canRun: boolean; unresolvedApplicants: { studentId: string; name: string }[] }>(`/api/cycles/${id}/decision-readiness`, signal),
   },
   enrollment: {
-    offerings: (signal?: AbortSignal) => get<{ cycle: CycleSummary | null; items: BrowseOffering[] }>("/api/student/offerings", signal),
+    offerings: (signal?: AbortSignal) => get<{ cycle: CycleSummary | null; cycles?: CycleSummary[]; items: BrowseOffering[] }>("/api/student/offerings", signal),
     offering: (id: string, signal?: AbortSignal) => get<OfferingDetail>(`/api/student/offerings/${id}`, signal),
     applications: (page = 1, signal?: AbortSignal) => get<Page<StudentApplication>>(`/api/student/applications${qs({ page })}`, signal),
     application: (id: string, signal?: AbortSignal) => get<StudentApplication>(`/api/student/applications/${id}`, signal),

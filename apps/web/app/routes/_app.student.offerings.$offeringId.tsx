@@ -3,7 +3,13 @@ import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../api/services";
 import { ApiError } from "../api/client";
 import { COPY } from "../copy";
-import { PageState } from "../components/ui";
+import { CYCLE_LABEL_LONG, PageState } from "../components/ui";
+
+/** Date and time of an application-window end, e.g. 12/2/2026, 9:00 AM. */
+const windowDate = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString("en-US")}, ${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
+};
 
 export default function OfferingDetail() {
   const { offeringId = "" } = useParams();
@@ -18,10 +24,12 @@ export default function OfferingDetail() {
     },
   });
   const o = q.data;
+  const active = o?.myApplication?.status === "submitted" || o?.myApplication?.status === "decision_pending";
+  // An enrolment from an earlier cycle of the period (Q-009) is a different answer from "applications are not open".
   const unavailable = o && !o.canApply
-    ? o.myApplication?.status === "submitted" || o.myApplication?.status === "decision_pending"
-      ? "You already have an active application for this offering."
-      : o.myApplication?.status === "enrolled"
+    ? active
+      ? COPY.duplicateApplication
+      : o.alreadyEnrolled || o.myApplication?.status === "enrolled"
         ? COPY.alreadyEnrolled
         : COPY.notOpen
     : null;
@@ -37,6 +45,11 @@ export default function OfferingDetail() {
             <div className="card flex flex-col gap-3">
               <h1>{o.disciplineCode}-{o.sectionCode} {o.disciplineName}</h1>
               <p>{o.academicPeriod}{o.cycle ? ` · cycle ${o.cycle.cycleNumber}` : ""}</p>
+              {o.cycle && (
+                <p data-testid="offering-detail-cycle" className="text-muted">
+                  {CYCLE_LABEL_LONG[o.cycle.status]} · Applications {windowDate(o.cycle.applicationStartAt)} – {windowDate(o.cycle.applicationEndAt)}
+                </p>
+              )}
               <div data-testid="offering-detail-prerequisites">
                 {o.prerequisites.length ? <>Prerequisites: {o.prerequisites.map((p) => `${p.code} ${p.name}`).join(", ")}</> : "No prerequisites"}
               </div>
@@ -48,7 +61,14 @@ export default function OfferingDetail() {
                   </button>
                 </div>
               ) : (
-                <p data-testid="offering-detail-unavailable" className="text-muted">{unavailable}</p>
+                <div className="flex flex-col gap-2">
+                  <p data-testid="offering-detail-unavailable" className="text-muted">{unavailable}</p>
+                  {active && o.myApplication && (
+                    <Link data-testid="offering-detail-view-application-link" to={`/student/applications/${o.myApplication.id}`} className="text-primary">
+                      View existing application
+                    </Link>
+                  )}
+                </div>
               )}
             </div>
           )}

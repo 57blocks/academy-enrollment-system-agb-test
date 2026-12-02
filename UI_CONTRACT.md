@@ -88,6 +88,7 @@
 - `cycles-empty` — empty state container [when: when there are no records]
 - `cycles-error` — error state container [when: when the request fails]
 - `cycles-row` — one cycle row with status text (repeated); AC-047
+- `cycles-row-action-link` — next-action link on a row (Open applications / Close applications / Run Decision / Publish Results)
 - `cycles-unresolved-indicator` — unresolved academic data indicator for a closed cycle; AC-056 [when: when a closed cycle has applicants with unresolved data]
 
 ## PAGE-008 Cycle Detail (/secretary/cycles/:cycleId)
@@ -108,6 +109,14 @@
 - `cycle-detail-error` — blocker / validation message; AC-007, AC-021, AC-048, AC-049, AC-052 [when: when an action is refused]
 - `cycle-detail-status` — cycle status text; AC-047, AC-050
 - `cycle-detail-processing` — Decision Processing indicator; AC-020 [when: while a run is processing]
+- `cycle-detail-publish-results-btn` — Publish Results button; opens the publish confirmation [when: closed cycle with unpublished results]
+- `cycle-detail-publish-confirmation-modal` — publish confirmation dialog [when: after the triggering action]
+- `cycle-detail-offerings` — offerings of the cycle's academic period; list
+- `cycle-detail-offerings-empty` — empty state “No offerings for this period yet.” [when: no offerings]
+- `cycle-detail-offering-row` — one offering (repeated) [when: offerings exist]
+- `cycle-detail-applications-empty` — “No applications yet.” [when: no applications]
+- `cycle-detail-application-row` — one application (repeated) [when: applications exist]
+- `cycle-detail-applications-pagination-btn` — pagination under the applications list [when: more than 50 applications]
 - `cycle-detail-run-failed` — failure banner “Decision run failed. No results were changed. Run the decision again.”; AC-058 [when: when the latest run failed]
 
 ## PAGE-009 Disciplines (/secretary/disciplines)
@@ -188,6 +197,7 @@
 - `results-loading` — loading state container [when: while data loads]
 - `results-empty` — empty state container [when: when there are no records]
 - `results-error` — blocker message (“Results are already published and locked.” etc.); AC-026 [when: when an action is refused]
+- `results-counts` — enrolled and rejected totals [when: a run finished]
 - `results-run-status` — run status (Processing / Ready to publish / Failed / Published); AC-057
 - `results-offering` — one offering block with enrolled and rejected lists and remaining seats (repeated); AC-022, AC-023, AC-053, AC-057, AC-061 [when: when a completed run exists]
 - `results-enrolled-row` — one enrolled applicant row with rank (repeated); AC-022, AC-023 [when: when a completed run exists]

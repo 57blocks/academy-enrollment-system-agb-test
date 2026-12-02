@@ -215,6 +215,9 @@ model DecisionRun {
   startedAt      DateTime          @default(now()) @map("started_at")
   completedAt    DateTime?         @map("completed_at")
   failureMessage String?           @map("failure_message")
+  // Seats the run allocated against, per offering of the period: { [offeringId]: { seatCapacity, availableSeats } }.
+  // Results show these figures, so a later capacity edit never makes a finished run contradict its own enrollments.
+  seatSnapshot   Json?             @map("seat_snapshot")
   cycle          EnrollmentCycle   @relation(fields: [cycleId], references: [id])
 
   results EnrollmentResult[]

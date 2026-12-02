@@ -30,7 +30,10 @@ export async function listStudents(query: Record<string, unknown>) {
   const p = parsePage(query);
   const where = { role: "student" as const };
   const [rows, total] = await Promise.all([
-    prisma.user.findMany({ where, orderBy: { id: "asc" }, skip: p.skip, take: p.take, include: { academicProfile: true } }),
+    prisma.user.findMany({
+      where, orderBy: { id: "asc" }, skip: p.skip, take: p.take,
+      include: { academicProfile: { include: { completedDisciplines: { include: { discipline: true } } } } },
+    }),
     prisma.user.count({ where }),
   ]);
   return pageOf(
@@ -39,6 +42,9 @@ export async function listStudents(query: Record<string, unknown>) {
       name: u.name,
       completedCredits: u.academicProfile?.completedCredits ?? null,
       gradeAverage: grade(u.academicProfile?.gradeAverage),
+      completedDisciplines: (u.academicProfile?.completedDisciplines ?? [])
+        .map((d) => ({ id: d.discipline.id, code: d.discipline.code, name: d.discipline.name }))
+        .sort((a, b) => a.code.localeCompare(b.code)),
       reviewStatus: (u.academicProfile?.reviewStatus ?? "needs_secretary_review") as "complete" | "needs_secretary_review",
     })),
     total,
@@ -59,6 +65,9 @@ export async function saveProfile(actorId: string, studentId: string, raw: unkno
       throw new AppError(400, "VALIDATION_ERROR", "Select valid disciplines.", [{ field: "completedDisciplineIds", message: "Select valid disciplines." }]);
     }
     const before = await tx.academicProfile.findUnique({ where: { studentId } });
+    const beforeDisciplineIds = (await tx.academicProfileDiscipline.findMany({ where: { studentId }, select: { disciplineId: true } }))
+      .map((d) => d.disciplineId)
+      .sort();
     const reviewStatus = body.completedCredits !== null && body.gradeAverage !== null ? "complete" : "needs_secretary_review";
     await tx.academicProfile.upsert({
       where: { studentId },
@@ -67,6 +76,16 @@ export async function saveProfile(actorId: string, studentId: string, raw: unkno
     });
     await tx.academicProfileDiscipline.deleteMany({ where: { studentId } });
     await tx.academicProfileDiscipline.createMany({ data: ids.map((disciplineId) => ({ studentId, disciplineId })) });
+
+    // Completed prerequisites decide eligibility in the decision run, so changing them is result-affecting (F010).
+    const afterDisciplineIds = [...ids].sort();
+    if (JSON.stringify(beforeDisciplineIds) !== JSON.stringify(afterDisciplineIds)) {
+      await recordAudit(tx, {
+        actorUserId: actorId, actionType: "prerequisites_changed", objectType: "academic_profile", objectId: studentId,
+        before: beforeDisciplineIds, after: afterDisciplineIds,
+        summary: `Completed prerequisites of ${student.name} changed: ${beforeDisciplineIds.length} → ${afterDisciplineIds.length}`,
+      });
+    }
 
     const beforeCredits = before?.completedCredits ?? null;
     if (beforeCredits !== body.completedCredits) {
