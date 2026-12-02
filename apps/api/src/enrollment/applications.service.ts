@@ -106,6 +106,9 @@ export async function browseOfferings(studentId: string) {
   if (!cycles.length) return { cycle: null, cycles: [], items: [] };
   const profile = await prisma.academicProfile.findUnique({ where: { studentId }, include: { completedDisciplines: true } });
   const completed = new Set(profile?.completedDisciplines.map((d) => d.disciplineId));
+  const enrolledIds = new Set(
+    (await prisma.application.findMany({ where: { studentId, status: "enrolled" }, select: { offeringId: true } })).map((a) => a.offeringId),
+  );
   const items = [];
   for (const cycle of cycles) {
     const seats = await availableSeatsMap(prisma, cycle.id);
@@ -128,6 +131,7 @@ export async function browseOfferings(studentId: string) {
         cycleNumber: cycle.cycleNumber,
         prerequisites: o.discipline.prerequisites.map((p) => ({ code: p.prerequisite.code, name: p.prerequisite.name })),
         eligibility: eligibilityOf(profile, completed, o.discipline.prerequisites.map((p) => p.prerequisiteId)),
+        alreadyEnrolled: enrolledIds.has(o.id), // enrolled by an earlier published cycle (Q-009)
         myApplication: own ? { id: own.id, status: effectiveStatus(own.status, cycle.status) } : null,
       });
     }
@@ -191,7 +195,7 @@ export async function listCycleApplications(cycleId: string, query: Record<strin
   const [rows, total] = await Promise.all([
     prisma.application.findMany({
       where: { cycleId },
-      orderBy: [{ submittedAt: "asc" }, { id: "asc" }],
+      orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
       skip: p.skip,
       take: p.take,
       include: { student: true, offering: { include: { discipline: true } } },

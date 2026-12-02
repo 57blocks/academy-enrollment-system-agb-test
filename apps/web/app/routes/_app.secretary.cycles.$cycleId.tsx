@@ -5,7 +5,7 @@ import { api } from "../api/services";
 import { ApiError, errorMessage } from "../api/client";
 import { COPY } from "../copy";
 import { useToast } from "../components/Feedback";
-import { APP_LABEL, CYCLE_LABEL_LONG, ConfirmDialog, DiscardDialog, EditLockBanner, PageState, Pagination, dateTime, keepIsoIfUnchanged, toLocalInput, usePageParam } from "../components/ui";
+import { APP_LABEL, CYCLE_LABEL_LONG, REASON_LABEL, ConfirmDialog, DiscardDialog, EditLockBanner, PageState, Pagination, dateTime, keepIsoIfUnchanged, toLocalInput, usePageParam } from "../components/ui";
 import { useEditLocked } from "../hooks";
 
 export default function CycleDetail() {
@@ -128,6 +128,13 @@ export default function CycleDetail() {
         {!isNew && status && (
           <p>Status: <span data-testid="cycle-detail-status" className="badge">{CYCLE_LABEL_LONG[status]}</span></p>
         )}
+        {!isNew && status && status !== "draft_setup" && status !== "open_for_applications" && (
+          <p>Decision: <span data-testid="cycle-detail-run-status" className="badge">{
+            results.data?.resultsRunStatus === "published" ? "Published"
+              : latestRun ? ({ processing: "Processing", completed_unpublished: "Ready to publish", failed: "Failed", overwritten: "Overwritten", published: "Published" } as const)[latestRun.status]
+              : "No run yet"
+          }</span></p>
+        )}
         {status === "decision_processing" && <p data-testid="cycle-detail-processing" role="status" className="card">Decision Processing… edits are locked.</p>}
         {status === "closed" && latestRun?.status === "failed" && (
           <p data-testid="cycle-detail-run-failed" role="alert" className="field-error">{COPY.runFailed}</p>
@@ -177,7 +184,7 @@ export default function CycleDetail() {
               {offeringsQ.data?.length ? (
                 <ul data-testid="cycle-detail-offerings">
                   {offeringsQ.data.map((o) => (
-                    <li key={o.id} data-testid="cycle-detail-offering-row">{o.disciplineCode} — {o.disciplineName}, section {o.sectionCode} ({o.seatCapacity} seats)</li>
+                    <li key={o.id} data-testid="cycle-detail-offering-row">{o.disciplineCode} — {o.disciplineName}, section {o.sectionCode} ({o.seatCapacity} {o.seatCapacity === 1 ? "seat" : "seats"})</li>
                   ))}
                 </ul>
               ) : <p data-testid="cycle-detail-offerings-empty" className="text-muted">No offerings for this period yet.</p>}
@@ -188,8 +195,9 @@ export default function CycleDetail() {
                 <p data-testid="cycle-detail-applications-empty" className="text-muted">No applications yet.</p>
               ) : (
                 <>
+                  <div className="max-w-full overflow-x-auto">
                   <table className="table">
-                    <thead><tr><th>Student</th><th>Offering</th><th>Submitted</th><th>Status</th></tr></thead>
+                    <thead><tr><th>Student</th><th>Offering</th><th>Submitted</th><th>Status</th><th>Reason</th></tr></thead>
                     <tbody>
                       {appsQ.data!.items.map((a) => (
                         <tr key={a.id} data-testid="cycle-detail-application-row">
@@ -197,10 +205,12 @@ export default function CycleDetail() {
                           <td>{a.disciplineCode} {a.sectionCode}</td>
                           <td>{dateTime(a.submittedAt)}</td>
                           <td>{APP_LABEL[a.status] ?? a.status}</td>
+                          <td>{a.reason ? REASON_LABEL[a.reason] : ""}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
+                  </div>
                   <Pagination total={appsQ.data!.total} testId="cycle-detail-applications-pagination-btn" />
                 </>
               )}

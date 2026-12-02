@@ -34,6 +34,8 @@
 - `available-offerings-empty` — empty state container [when: when there are no records]
 - `available-offerings-error` — error state container [when: when the request fails]
 - `available-offerings-cycle-status` — current cycle status text; AC-015
+- `available-offerings-apply-link` — Apply link on an eligible offering not yet applied to [when: offering open and eligible]
+- `available-offerings-eligibility` — eligibility or enrolled summary per row
 - `available-offerings-row` — one offering row (repeated); AC-054, AC-064 [when: when at least one offering is listed]
 
 ## PAGE-003 Offering Detail (/student/offerings/:offeringId)
@@ -118,6 +120,7 @@
 - `cycle-detail-applications-empty` — “No applications yet.” [when: no applications]
 - `cycle-detail-application-row` — one application (repeated) [when: applications exist]
 - `cycle-detail-applications-pagination-btn` — pagination under the applications list [when: more than 50 applications]
+- `cycle-detail-run-status` — decision state of the cycle's run (Ready to publish / Failed / Published) [when: cycle is not Draft/Open]
 - `cycle-detail-run-failed` — failure banner “Decision run failed. No results were changed. Run the decision again.”; AC-058 [when: when the latest run failed]
 
 ## PAGE-009 Disciplines (/secretary/disciplines)

@@ -39,7 +39,8 @@ export default function CycleDashboard() {
           <p data-testid="cycles-empty" className="card">No cycles yet. Create a cycle to start enrollment setup.</p>
         ) : (
           <>
-            <table className="table card">
+            <div className="max-w-full overflow-x-auto card">
+            <table className="table">
               <thead><tr><th>Period</th><th>Cycle</th><th>Application window</th><th>Status</th><th></th></tr></thead>
               <tbody>
                 {items.map((c) => (
@@ -72,6 +73,7 @@ export default function CycleDashboard() {
                 ))}
               </tbody>
             </table>
+            </div>
             <Pagination total={q.data?.total ?? 0} testId="cycles-pagination-btn" />
           </>
         )}

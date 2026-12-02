@@ -21,7 +21,8 @@ export default function Offerings() {
           </div>
         ) : (
           <>
-            <table className="table card">
+            <div className="max-w-full overflow-x-auto card">
+            <table className="table">
               <thead><tr><th>Discipline</th><th>Academic period</th><th>Section</th><th>Seat capacity</th></tr></thead>
               <tbody>
                 {items.map((o) => (
@@ -34,6 +35,7 @@ export default function Offerings() {
                 ))}
               </tbody>
             </table>
+            </div>
             <Pagination total={q.data?.total ?? 0} testId="offerings-pagination-btn" />
           </>
         )}

@@ -31,12 +31,17 @@ export default function AvailableOfferings() {
                     {o.disciplineCode}-{o.sectionCode} {o.disciplineName}
                   </Link>
                   <p className="text-muted">{o.academicPeriod}{o.cycleNumber ? ` · cycle ${o.cycleNumber}` : ""}</p>
-                  {o.eligibility && <p data-testid="available-offerings-eligibility" className="text-muted">{ELIGIBILITY_LABEL[o.eligibility]}</p>}
+                  {o.alreadyEnrolled ? (
+                    <p data-testid="available-offerings-eligibility" className="text-muted">You are already enrolled in this offering.</p>
+                  ) : o.eligibility && <p data-testid="available-offerings-eligibility" className="text-muted">{ELIGIBILITY_LABEL[o.eligibility]}</p>}
                   <p className="text-muted">
                     {o.prerequisites.length ? `Prerequisites: ${o.prerequisites.map((p) => p.code).join(", ")}` : "No prerequisites"}
                   </p>
                 </div>
                 {o.myApplication && <span className="badge">Applied</span>}
+                {!o.myApplication && !o.alreadyEnrolled && o.eligibility !== "academic_data_unresolved" && (
+                  <Link data-testid="available-offerings-apply-link" to={`/student/offerings/${o.id}`} className="btn-primary">Apply</Link>
+                )}
               </li>
             ))}
           </ul>

@@ -15,7 +15,8 @@ export default function AuditLog() {
           <p data-testid="audit-log-empty" className="card">No changes recorded.</p>
         ) : (
           <>
-            <table className="table card">
+            <div className="max-w-full overflow-x-auto card">
+            <table className="table">
               <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Object</th><th>Summary</th></tr></thead>
               <tbody>
                 {items.map((e) => (
@@ -29,6 +30,7 @@ export default function AuditLog() {
                 ))}
               </tbody>
             </table>
+            </div>
             <Pagination total={total}testId="audit-log-pagination-btn" />
           </>
         )}

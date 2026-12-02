@@ -21,7 +21,8 @@ export default function Disciplines() {
           </div>
         ) : (
           <>
-            <table className="table card">
+            <div className="max-w-full overflow-x-auto card">
+            <table className="table">
               <thead><tr><th>Code</th><th>Name</th><th>Credit value</th><th>Prerequisites</th></tr></thead>
               <tbody>
                 {items.map((d) => (
@@ -34,6 +35,7 @@ export default function Disciplines() {
                 ))}
               </tbody>
             </table>
+            </div>
             <Pagination total={q.data?.total ?? 0} testId="disciplines-pagination-btn" />
           </>
         )}

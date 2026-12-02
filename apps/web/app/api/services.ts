@@ -17,7 +17,7 @@ export interface CycleApplication { id: string; studentId: string; studentName: 
 export type Eligibility = "eligible" | "prerequisite_not_completed" | "academic_data_unresolved";
 export interface Run { id: string; cycleId: string; status: RunStatus; startedAt: string; completedAt: string | null; failureMessage: string | null }
 export interface StudentApplication { id: string; offeringId: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; cycleId: string; cycleNumber: number; submittedAt: string; status: AppStatus; reason: Reason | null }
-export interface BrowseOffering { id: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; cycleId?: string; cycleNumber?: number; eligibility?: Eligibility; prerequisites: { code: string; name: string }[]; myApplication: { id: string; status: AppStatus } | null }
+export interface BrowseOffering { id: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; cycleId?: string; cycleNumber?: number; eligibility?: Eligibility; alreadyEnrolled?: boolean; prerequisites: { code: string; name: string }[]; myApplication: { id: string; status: AppStatus } | null }
 export interface CycleSummary { id: string; cycleNumber: number; academicPeriod?: string; status: CycleStatus; applicationStartAt: string; applicationEndAt: string }
 export interface OfferingDetail { id: string; disciplineCode: string; disciplineName: string; academicPeriod: string; sectionCode: string; prerequisites: { code: string; name: string }[]; cycle: CycleSummary | null; canApply: boolean; alreadyEnrolled?: boolean; myApplication: { id: string; status: AppStatus } | null }
 export interface ResultsOffering {

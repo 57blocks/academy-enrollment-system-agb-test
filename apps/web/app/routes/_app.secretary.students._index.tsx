@@ -15,7 +15,8 @@ export default function Students() {
           <p data-testid="students-empty" className="card">No students yet. Preload student academic data to get started.</p>
         ) : (
           <>
-            <table className="table card">
+            <div className="max-w-full overflow-x-auto card">
+            <table className="table">
               <thead><tr><th>Student ID</th><th>Name</th><th>Completed credits</th><th>Grade average</th><th>Completed prerequisites</th><th>Review status</th></tr></thead>
               <tbody>
                 {items.map((s) => (
@@ -30,6 +31,7 @@ export default function Students() {
                 ))}
               </tbody>
             </table>
+            </div>
             <Pagination total={q.data?.total ?? 0} testId="students-pagination-btn" />
           </>
         )}
