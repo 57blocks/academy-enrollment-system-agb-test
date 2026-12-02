@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Project | University Course Enrollment Cycle |
-| Reviewed revision | `f407911e1966` |
+| Reviewed revision | `3dbc77378ee5` |
 | Date | 2026-12-02 |
 | Method | AI-assisted automated review: deterministic gates during coding + a read-only security review at the close of each domain (web) + a cross-domain seam review at project close + a contract audit once all contracts are written |
 | Standards | OWASP Top 10 2025 · OWASP API Security Top 10 2023 · CWE Top 25 2024 · OWASP ASVS 5.0; severity by OWASP Risk Rating (impact × likelihood) |
@@ -14,7 +14,7 @@
 
 | Security score | Grade |
 |---|---|
-| 100 / 100 | A |
+| 99 / 100 | A |
 
 | Severity | Open | Fixed | Risk accepted | Ruled out on review |
 |---|---|---|---|---|

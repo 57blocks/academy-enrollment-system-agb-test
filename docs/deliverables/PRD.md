@@ -1,5 +1,5 @@
 <!-- agb:doc prd -->
-<!-- agb:sources docs/PRD.md@817d572835ec .ab/prd.json@a0a7da2d8c41 .ab/questions.json@1294cd4b13a0 -->
+<!-- agb:sources docs/PRD.md@817d572835ec .ab/prd.json@a0a7da2d8c41 .ab/questions.json@93d983a88fd7 -->
 
 # University Course Enrollment Cycle — Product Requirements Specification
 
@@ -492,6 +492,7 @@ The top navigation (collapsed into a menu on narrow screens) links the role's to
 |---|---|---|
 | Real pilot scale (students, offerings, applications per cycle) | Client product owner, before go-live | The 5-minute decision-run target is validated only against the provisional estimate |
 | Client name for document covers | Client | Documents show "University (to be confirmed)" |
+| Support and escalation contacts and the support period after delivery | Client and 57Blocks | The Operations Manual cannot name who to contact when something fails |
 
 ## 10. Glossary
 <!-- agb:section glossary -->

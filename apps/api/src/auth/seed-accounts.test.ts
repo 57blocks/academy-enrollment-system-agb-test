@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { Client, prisma, startApp, stopApps, uid } from "../../test/helpers";
@@ -104,5 +104,20 @@ describe("seed accounts CLI", () => {
     const res = seedCli(file);
     expect(res.status).not.toBe(0);
     expect(res.stderr).toMatch(new RegExp(`line ${expectedLine}\\b`));
+  });
+
+  it("accepts a path relative to the directory the command was run from (the repository root)", { timeout: 180_000 }, async () => {
+    const tag = uid();
+    const password = `Pw-${uid()}-${uid()}`;
+    const dir = mkdtempSync(join(root, "seed", ".tmp-"));
+    const file = join(dir, "accounts.json");
+    writeFileSync(file, `[\n${JSON.stringify({ id: `RL${tag}`.toUpperCase(), name: "Relative", email: `rl-${tag}@seed.example`, role: "student", password })}\n]\n`);
+    try {
+      const res = seedCli(relative(root, file)); // e.g. seed/.tmp-xxxx/accounts.json, run from the repository root
+      expect(res.status, res.stderr).toBe(0);
+      expect(res.stdout).toMatch(/created 1, skipped 0/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

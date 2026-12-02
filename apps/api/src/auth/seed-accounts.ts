@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import argon2 from "argon2";
 import { loadRootEnv } from "../env";
 
@@ -12,9 +13,11 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-const file = process.argv[2];
+// `pnpm --filter api seed <file>` runs inside apps/api; resolve a relative path from where the operator ran it (INIT_CWD).
+const arg = process.argv[2];
+const file = arg ? resolve(process.env.INIT_CWD ?? process.cwd(), arg) : undefined;
 if (!file) fail("Usage: pnpm --filter api seed <accounts.json>");
-const text = readFileSync(file, "utf8");
+const text = readFileSync(file!, "utf8");
 const lines = text.split("\n");
 const lineOf = (entry: Entry, index: number, occurrence: number): number => {
   // 1-based line where the entry starts: the line holding its "id" key (one entry per line is the documented layout)

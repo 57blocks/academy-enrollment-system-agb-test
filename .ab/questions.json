@@ -829,6 +829,56 @@
       "provisional": true,
       "answeredBy": "Diogo Silveira",
       "answeredAt": "2026-12-02"
+    },
+    {
+      "id": "Q-046",
+      "question": "Delivery finding ruling: auth-coverage at apps/api/src/enrollment/cycle-applications.routes.ts (GET /api/cycles/:cycleId/applications reported without an auth guard). Fix, or rule why not?",
+      "kind": "decision",
+      "audience": "tech",
+      "rule": "finding-ruling",
+      "anchor": "auth-coverage:apps/api/src/enrollment/cycle-applications.routes.ts#93af23f3",
+      "blocks": [
+        "delivery"
+      ],
+      "source": "agb report --run / agb check --stage=delivery (2026-12-02)",
+      "cost": "Blocks delivery until fixed or ruled",
+      "owner": "Our architect",
+      "stage": "delivery",
+      "answer": "False positive — not changed. The route is registered with `{ onRequest: secretaryOnly }` (secretaryOnly = [requireRole(\"secretary\")], apps/api/src/auth/session.ts:59), the same guard as every other Secretary route; the check's vocabulary does not recognise the name. Evidence: apps/api/src/auth/role-guards.test.ts asserts 401 without a session and 403 FORBIDDEN for a Student on this path (passing).",
+      "answeredBy": "Diogo Silveira",
+      "answeredAt": "2026-12-02",
+      "confirmsCurrent": true
+    },
+    {
+      "id": "Q-047",
+      "question": "Delivery finding ruling: env-contract at playwright.config.ts:11 (E2E_DATABASE_URL read with no fallback and not in .env.example). Fix, or rule why not?",
+      "kind": "decision",
+      "audience": "tech",
+      "rule": "finding-ruling",
+      "anchor": "env-contract:playwright.config.ts#a9daa7b4",
+      "blocks": [
+        "delivery"
+      ],
+      "source": "agb report --run / agb check --stage=delivery (2026-12-02)",
+      "cost": "Blocks delivery until fixed or ruled",
+      "owner": "Our architect",
+      "stage": "delivery",
+      "answer": "False positive — not changed. playwright.config.ts:11 sets process.env.E2E_DATABASE_URL itself (derived from DATABASE_URL, pointing at the separate _e2e database) before any end-to-end spec runs; it is internal to the test runner and never configured by an operator, so a value in .env.example would be overwritten.",
+      "answeredBy": "Diogo Silveira",
+      "answeredAt": "2026-12-02",
+      "confirmsCurrent": true
+    },
+    {
+      "id": "Q-048",
+      "question": "Support and escalation contacts for the operations manual (who to contact, escalation levels, support period after delivery)",
+      "kind": "decision",
+      "audience": "product",
+      "blocks": [],
+      "source": "Deployment and Operations Manual §12 Support and Escalation; not in .abrc.json deliverables",
+      "cost": "The manual cannot name support contacts or a support period",
+      "owner": "57Blocks project lead and client",
+      "stage": "delivery",
+      "answer": null
     }
   ]
 }

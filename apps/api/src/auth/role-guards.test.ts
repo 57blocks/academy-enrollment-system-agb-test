@@ -27,6 +27,7 @@ const SECRETARY_ONLY: Array<[string, string]> = [
   ["GET", `/api/cycles/${ID}`],
   ["PATCH", `/api/cycles/${ID}`],
   ["PATCH", `/api/cycles/${ID}/status`],
+  ["GET", `/api/cycles/${ID}/applications`],
   ["GET", `/api/cycles/${ID}/decision-readiness`],
   ["POST", `/api/cycles/${ID}/decision-runs`],
   ["GET", `/api/decision-runs/${ID}`],

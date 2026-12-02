@@ -804,7 +804,8 @@
           "refs": [
             "POST /api/cycles",
             "GET /api/cycles/:cycleId",
-            "PATCH /api/cycles/:cycleId"
+            "PATCH /api/cycles/:cycleId",
+            "GET /api/cycles/:cycleId/applications"
           ]
         },
         {
