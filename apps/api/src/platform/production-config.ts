@@ -17,3 +17,20 @@ export function assertSafeProductionConfig(env: NodeJS.ProcessEnv = process.env)
 export function sessionCookieSecure(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.NODE_ENV === "production" || env.SESSION_COOKIE_SECURE === "true";
 }
+
+/**
+ * TRUST_PROXY -> Fastify `trustProxy`. A bare `true` trusts every X-Forwarded-For hop, so any client could pick the IP
+ * the login limiter and audit see; the setting must say how many proxies, or which addresses, sit in front of the API.
+ */
+export function parseTrustProxy(env: NodeJS.ProcessEnv = process.env): false | string[] | ((address: string, hop: number) => boolean) {
+  const raw = (env.TRUST_PROXY ?? "").trim();
+  if (raw === "" || raw === "false") return false;
+  if (/^\d+$/.test(raw)) {
+    const hops = Number(raw);
+    return (_address, hop) => hop < hops; // same rule as proxy-addr for a number: trust the first N addresses from the socket
+  }
+  if (raw === "true") throw new Error("TRUST_PROXY=true trusts a client-supplied X-Forwarded-For; set a hop count (e.g. 1) or a comma-separated list of proxy addresses/CIDRs.");
+  const list = raw.split(",").map((v) => v.trim()).filter(Boolean);
+  if (!list.length || !list.every((v) => /^[0-9a-fA-F:.]+(\/\d{1,3})?$/.test(v))) throw new Error(`TRUST_PROXY must be false, a hop count or a list of proxy addresses/CIDRs, got "${raw}".`);
+  return list;
+}

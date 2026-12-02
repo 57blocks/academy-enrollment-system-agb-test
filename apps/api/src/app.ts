@@ -1,11 +1,11 @@
 import { readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import cookie from "@fastify/cookie";
 import { loadRootEnv } from "./env";
 import { installErrorHandler } from "./platform/error-handler";
-import { assertSafeProductionConfig } from "./platform/production-config";
+import { assertSafeProductionConfig, parseTrustProxy } from "./platform/production-config";
 import { installInputGuard, installRequestDeadline } from "./platform/request-guards";
 import { registerSecurity } from "./platform/security";
 import { LoginLimiter } from "./auth/login-limiter";
@@ -45,8 +45,9 @@ async function routeFiles(root: string): Promise<string[]> {
 export async function buildApp(options: AppOptions = {}): Promise<FastifyInstance> {
   loadRootEnv();
   assertSafeProductionConfig();
-  const trustProxy = process.env.TRUST_PROXY === "true";
-  const app = Fastify({ logger: options.logger ?? false, trustProxy, bodyLimit: 1_048_576 });
+  const trustProxy = parseTrustProxy();
+  const serverOptions: FastifyServerOptions = { logger: options.logger ?? false, trustProxy, bodyLimit: 1_048_576 };
+  const app = Fastify(serverOptions);
 
   const opts = { clock: () => new Date(), allocate: realAllocate, decisionJobDelayMs: 0, ...options };
   app.decorate("appOptions", opts);

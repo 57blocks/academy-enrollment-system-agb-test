@@ -19,3 +19,11 @@ describe("LoginLimiter memory", () => {
     expect(limiter.isBlocked("a@example.edu", "2.2.2.2")).toBe(true);
   });
 });
+
+describe("LoginLimiter size cap", () => {
+  it("stays bounded when every attempt carries a new IP and account within one window", () => {
+    const limiter = new LoginLimiter(() => new Date("2026-01-01T00:00:00Z"));
+    for (let i = 0; i < 25_000; i++) limiter.recordFailure(`spoof${i}@example.edu`, `ip-${i}`);
+    expect(limiter.size).toBeLessThanOrEqual(20_000);
+  });
+});

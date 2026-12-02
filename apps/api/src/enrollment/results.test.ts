@@ -50,6 +50,25 @@ describe("results, publication and rerun", () => {
     expect(await prisma.editLock.count()).toBe(0);
   });
 
+  it("publishing refuses results whose seat capacity or student credits changed after the run (409 RESULTS_STALE); a rerun makes them publishable", async () => {
+    const s = await makeClosedScenario({ seats: 1, applicants: [{ completedCredits: 110 }, { completedCredits: 90 }] });
+    await runAndWait(s.cycle.id);
+    expect((await sec.patch(`/api/offerings/${s.offering.id}`, { seatCapacity: 5 })).status).toBe(200);
+    const seatStale = await sec.post(`/api/cycles/${s.cycle.id}/publication`);
+    expect(seatStale.status).toBe(409);
+    expect(seatStale.body.code).toBe("RESULTS_STALE");
+    expect((await prisma.enrollmentCycle.findUniqueOrThrow({ where: { id: s.cycle.id } })).status).toBe("closed");
+
+    await runAndWait(s.cycle.id);
+    await prisma.academicProfile.update({ where: { studentId: s.students[1].id }, data: { completedCredits: 200 } });
+    const profileStale = await sec.post(`/api/cycles/${s.cycle.id}/publication`);
+    expect(profileStale.status).toBe(409);
+    expect(profileStale.body.code).toBe("RESULTS_STALE");
+
+    await runAndWait(s.cycle.id);
+    expect((await sec.post(`/api/cycles/${s.cycle.id}/publication`)).status).toBe(200);
+  });
+
   it("AT-048 completed unpublished run → correct seat capacity → rerun completes → results come only from the new run; the old run is overwritten and its result rows are deleted", async () => {
     const s = await makeClosedScenario({ seats: 1, applicants: [{ completedCredits: 110 }, { completedCredits: 90 }] });
     const first = await runAndWait(s.cycle.id);

@@ -1,7 +1,7 @@
 import { AppError, COPY, assertTransition } from "@enrollment/shared";
 import { recordAudit } from "../audit/audit.service";
 import { lockCycle } from "../cycles/cycles.service";
-import { prisma, transaction } from "../platform/db";
+import { prisma, transaction, type Tx } from "../platform/db";
 import { runBody } from "./decision.service";
 import { availableSeatsMap } from "./seats";
 
@@ -53,6 +53,28 @@ export async function cycleResults(cycleId: string) {
   };
 }
 
+type SeatSnapshot = Record<string, { seatCapacity: number; availableSeats: number }>;
+
+/**
+ * Setup and profile edits stay allowed between a completed run and publication (a rerun fixes them), so publishing
+ * must refuse results whose inputs moved since the run: seat figures (capacity or earlier published enrolments)
+ * and the credits / grade average each result was ranked on. The secretary reruns the decision instead.
+ */
+async function assertInputsUnchanged(tx: Tx, cycleId: string, rawSnapshot: unknown, results: { studentId: string; priorityCompletedCredits: number; priorityGradeAverage: unknown }[]) {
+  const stale = () => new AppError(409, "RESULTS_STALE", "Setup or student data changed after the decision ran. Run the decision again before publishing results.");
+  const snapshot = (rawSnapshot ?? {}) as SeatSnapshot;
+  const seats = await availableSeatsMap(tx, cycleId);
+  for (const [offeringId, s] of Object.entries(snapshot)) {
+    if ((seats.get(offeringId) ?? 0) !== s.availableSeats) throw stale();
+  }
+  const profiles = await tx.academicProfile.findMany({ where: { studentId: { in: [...new Set(results.map((r) => r.studentId))] } } });
+  const byStudent = new Map(profiles.map((p) => [p.studentId, p]));
+  for (const r of results) {
+    const p = byStudent.get(r.studentId);
+    if (!p || p.completedCredits !== r.priorityCompletedCredits || Number(p.gradeAverage) !== Number(r.priorityGradeAverage)) throw stale();
+  }
+}
+
 /** POST /api/cycles/:id/publication — final and locked (Q-024). */
 export async function publish(actorId: string, cycleId: string) {
   return transaction(async (tx) => {
@@ -64,6 +86,7 @@ export async function publish(actorId: string, cycleId: string) {
     if (!run) throw new AppError(409, "NO_COMPLETED_RUN", "Run the decision before publishing results.");
 
     const results = await tx.enrollmentResult.findMany({ where: { decisionRunId: run.id } });
+    await assertInputsUnchanged(tx, cycleId, run.seatSnapshot, results);
     const publishedAt = new Date();
     const groups = new Map<string, { status: "enrolled" | "rejected"; reason: (typeof results)[number]["reason"]; ids: string[] }>();
     for (const r of results) {

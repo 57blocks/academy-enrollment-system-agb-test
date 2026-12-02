@@ -1,4 +1,6 @@
 const WINDOW_MS = 15 * 60_000;
+/** Upper bound on tracked keys per map; the oldest key is evicted first, so memory stays bounded whatever the client sends. */
+const MAX_KEYS = 10_000;
 
 /** Per-account (5 failures) and per-IP (20 failures) sliding window, 15 minutes (DEC-005). In-memory: single instance (DEC-016). */
 export class LoginLimiter {
@@ -27,12 +29,18 @@ export class LoginLimiter {
   reserve(email: string, ip: string): () => void {
     const now = this.clock().getTime();
     this.sweep(now);
-    this.byEmail.set(email, [...this.recent(this.byEmail, email), now]);
-    this.byIp.set(ip, [...this.recent(this.byIp, ip), now]);
+    this.track(this.byEmail, email, now);
+    this.track(this.byIp, ip, now);
     return () => {
       this.drop(this.byEmail, email, now);
       this.drop(this.byIp, ip, now);
     };
+  }
+  private track(map: Map<string, number[]>, key: string, now: number): void {
+    const list = [...this.recent(map, key), now];
+    map.delete(key); // re-insert so Map order stays oldest-activity first
+    map.set(key, list);
+    while (map.size > MAX_KEYS) map.delete(map.keys().next().value!);
   }
   /** Once per window, drops every key whose attempts have all expired, so keys that are never retried do not accumulate. */
   private sweep(now: number): void {
